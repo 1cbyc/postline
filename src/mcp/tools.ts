@@ -481,7 +481,8 @@ export function buildServer(principal: Principal, deps: ToolDeps): McpServer {
           .flatMap(({ id, manager }) =>
             manager.attention().map((a) => ({
               post_id: `${id}/${a.post}`,
-              account_id: `${id}/${a.channel}`,
+              // A post that names no account at all is listed without one.
+              account_id: a.channel ? `${id}/${a.channel}` : null,
               platform: a.platform,
               kind: a.kind,
               needs_action: a.needsAction,

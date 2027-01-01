@@ -408,6 +408,14 @@ test("list_attention explains what went wrong, and a cancelled post leaves the l
   assert.equal((await call("list_attention")).json.items.length, 1);
 });
 
+test("list_attention lists a post that names no account", async (t) => {
+  const { root, call } = await setup(t);
+  mkdirSync(join(root, "posts"), { recursive: true });
+  writeFileSync(join(root, "posts", "nowhere.md"), "---\nat: 2027-01-05 09:00\nchannels: []\n---\n\nHi\n");
+  const { json } = await call("list_attention");
+  assert.deepEqual(json.items.map((i: Json) => [i.post_id, i.account_id, i.kind]), [["acme/nowhere", null, "blocked"]]);
+});
+
 test("a draft doesn't take a slot", async (t) => {
   const { root, schedule } = await setup(t);
   mkdirSync(join(root, "posts"), { recursive: true });
