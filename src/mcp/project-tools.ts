@@ -108,6 +108,7 @@ export class ProjectTools {
     for (const ch of Object.values(cfg.channels)) {
       for (const name of requiredEnv(ch)) if (ch.type !== "bluesky" || name !== ch.identifierEnv) values.push(env[name]);
       if (ch.type === "webhook") values.push(env[ch.secretEnv], ch.url);
+      if (ch.type === "x") values.push(env[ch.tokenEnv], env[ch.clientSecretEnv]);
     }
     if (cfg.notify) values.push(cfg.notify.url, env[cfg.notify.urlEnv], env[cfg.notify.secretEnv]);
     return values.filter((v): v is string => Boolean(v)).sort((a, b) => b.length - a.length);

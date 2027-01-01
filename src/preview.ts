@@ -9,7 +9,7 @@ import type { ChannelConfig, Config } from "./config.js";
 import { loadConfig } from "./config.js";
 import { displayPath, loadPosts, textFor, type Post } from "./content.js";
 import { lint, type Finding } from "./lint.js";
-import { channelLimit } from "./adapters/index.js";
+import { channelLimit, overflowIndex, textLength } from "./adapters/index.js";
 import { esc } from "./render/escape.js";
 import { Renderer } from "./render/png.js";
 import { HASHTAG_RE, firstLine, links } from "./text.js";
@@ -17,8 +17,6 @@ import { humanLabel } from "./time.js";
 
 /** LinkedIn shows roughly this much of a post before "…see more". */
 export const LINKEDIN_FOLD = 210;
-
-const segmenter = new Intl.Segmenter("en", { granularity: "grapheme" });
 
 export interface ChannelView {
   name: string;
@@ -29,22 +27,6 @@ export interface ChannelView {
   over: boolean;
   /** Text as HTML: escaped, with links, hashtags, the fold and any overflow marked. */
   html: string;
-}
-
-/** Code-unit index where the nth grapheme starts (or the text length). */
-function graphemeIndex(text: string, n: number): number {
-  let i = 0;
-  for (const { index } of segmenter.segment(text)) {
-    if (i === n) return index;
-    i++;
-  }
-  return text.length;
-}
-
-function graphemeCount(text: string): number {
-  let n = 0;
-  for (const _ of segmenter.segment(text)) n++;
-  return n;
 }
 
 /** The last space at or before `limit`, so the fold doesn't split a word. */
@@ -93,9 +75,9 @@ export function channelView(cfg: Config, post: Post, name: string): ChannelView 
   const text = textFor(post, name);
   if (!ch) return { name, type: "unknown", text, count: text.length, max: Infinity, over: false, html: decorate(text) };
   const limit = channelLimit(ch);
-  const count = limit.graphemes ? graphemeCount(text) : text.length;
+  const count = textLength(limit, text);
   const over = count > limit.max;
-  const limitAt = over ? (limit.graphemes ? graphemeIndex(text, limit.max) : limit.max) : undefined;
+  const limitAt = overflowIndex(limit, text);
   const fold = ch.type === "linkedin" ? foldIndex(text, LINKEDIN_FOLD) : undefined;
   return { name, type: ch.type, text, count, max: limit.max, over, html: decorate(text, { fold, limit: limitAt }) };
 }
@@ -104,6 +86,7 @@ const NETWORK: Record<ChannelView["type"], string> = {
   linkedin: "LinkedIn",
   bluesky: "Bluesky",
   mastodon: "Mastodon",
+  x: "X",
   webhook: "Webhook",
   files: "Files",
   unknown: "Unknown channel",

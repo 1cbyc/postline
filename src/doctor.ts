@@ -8,7 +8,8 @@ import { Ledger } from "./ledger.js";
 import { publishRunning as isPublishing } from "./lock.js";
 import { humanLabel } from "./time.js";
 import { notifyUrl, type Alert } from "./notify.js";
-import { fetchWithTimeout, type AdapterDeps, type FetchLike } from "./adapters/types.js";
+import { X_API, xAccessToken, xRequiredEnv } from "./x-auth.js";
+import { fetchWithTimeout, PublishError, type AdapterDeps, type FetchLike } from "./adapters/types.js";
 
 export type Level = "ok" | "info" | "warn" | "error";
 
@@ -72,6 +73,8 @@ export function requiredEnv(ch: ChannelConfig): string[] {
       return [ch.identifierEnv, ch.passwordEnv];
     case "mastodon":
       return [ch.tokenEnv];
+    case "x":
+      return xRequiredEnv(ch);
     case "webhook":
     case "files":
       return [];
@@ -138,12 +141,29 @@ async function onlineCheck(name: string, ch: ChannelConfig, deps: AdapterDeps): 
         const account = (await res.json()) as { acct?: string };
         return { level: "ok", area: name, message: `signed in to Mastodon as @${account.acct ?? "?"}` };
       }
+      case "x": {
+        const token = await xAccessToken(name, ch, deps);
+        const res = await fetchWithTimeout(deps, `${X_API}/users/me?user.fields=subscription_type`, { headers: { Authorization: `Bearer ${token}` } }, `${name}: token check`);
+        if (res.status === 401) return { level: "error", area: name, message: "X rejected the access token (HTTP 401). Access tokens last two hours; set refreshTokenEnv to keep the sign-in alive" };
+        if (res.status === 402) return { level: "error", area: name, message: "X wants payment (HTTP 402): the developer account has no API credits left" };
+        if (!res.ok) return { level: "warn", area: name, message: `could not check the token: X returned HTTP ${res.status}` };
+        const { data: me } = (await res.json()) as { data?: { username?: string; subscription_type?: string } };
+        if (ch.handle && me?.username && me.username.toLowerCase() !== ch.handle.toLowerCase()) {
+          return { level: "error", area: name, message: `the token belongs to @${me.username}, but this channel is for @${ch.handle}` };
+        }
+        if (ch.longPosts && me?.subscription_type?.toLowerCase() === "none") {
+          return { level: "warn", area: name, message: `longPosts is on, but @${me.username ?? "?"} has no X Premium, so X will refuse posts over 280 characters` };
+        }
+        return { level: "ok", area: name, message: `signed in to X as @${me?.username ?? "?"}` };
+      }
       case "webhook":
         return { level: "info", area: name, message: "not called: a test request would trigger the receiver" };
       case "files":
         return { level: "ok", area: name, message: `writes to ${ch.dir}` };
     }
   } catch (error) {
+    // Signing in to X can fail for reasons only a person can fix.
+    if (ch.type === "x" && error instanceof PublishError && !/timed out/.test(error.message)) return { level: "error", area: name, message: error.message.replace(`${name}: `, "") };
     return { level: "warn", area: name, message: `could not reach the network: ${(error as Error).message}` };
   }
 }

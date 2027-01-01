@@ -8,8 +8,7 @@ import { extname, join, resolve } from "node:path";
 import type { Config } from "./config.js";
 import { displayPath, textFor, type Post } from "./content.js";
 import { lint, type Finding } from "./lint.js";
-import { channelLimit } from "./adapters/index.js";
-import { graphemeLength } from "./text.js";
+import { channelLimit, textLength } from "./adapters/index.js";
 import { humanLabel } from "./time.js";
 
 /** A design change restyles every card; past this many, the report lists the rest. */
@@ -156,7 +155,7 @@ export function buildReport(input: ReportInput): Report {
           continue;
         }
         const limit = channelLimit(ch);
-        const n = limit.graphemes ? graphemeLength(text) : text.length;
+        const n = textLength(limit, text);
         const value = `${n.toLocaleString("en")} / ${limit.max.toLocaleString("en")}`;
         lines.push(`| ${cell(name)} | ${n > limit.max ? `**${value}** over` : value} |`);
       }

@@ -85,6 +85,8 @@ function accountHandle(cfg: ChannelConfig, env: NodeJS.ProcessEnv): string | nul
     }
     case "mastodon":
       return new URL(cfg.instance).host;
+    case "x":
+      return cfg.handle ? `@${cfg.handle}` : null;
     default:
       return null;
   }

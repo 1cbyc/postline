@@ -2,7 +2,7 @@ import { existsSync, statSync } from "node:fs";
 import { extname } from "node:path";
 import type { Config } from "./config.js";
 import { type Post, cardText, textFor } from "./content.js";
-import { channelLimit } from "./adapters/index.js";
+import { channelLimit, textLength, X_ALT_MAX } from "./adapters/index.js";
 import { isPathInside } from "./path.js";
 import { graphemeLength, hashtags, links, hostAllowed, hasEmoji, findMojibake, findPhrases, findSlashList, firstLine } from "./text.js";
 
@@ -54,9 +54,12 @@ export function lint(cfg: Config, posts: Post[]): Finding[] {
       }
       const text = textFor(post, ch);
       const limit = channelLimit(chCfg);
-      const len = limit.graphemes ? graphemeLength(text) : text.length;
+      const len = textLength(limit, text);
       if (len > limit.max) {
         add(post, "too-long", "error", `${ch}: ${len} chars, limit is ${limit.max}${post.variants[ch] ? "" : ` (add variants.${ch})`}`);
+      }
+      if (chCfg.type === "x" && (post.alt?.trim().length ?? 0) > X_ALT_MAX) {
+        add(post, "alt-too-long", "error", `${ch}: alt text is ${post.alt!.trim().length} chars, limit is ${X_ALT_MAX}`);
       }
       const tags = hashtags(text);
       if (tags.length > cfg.rules.maxHashtags) {

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- New `x` channel: posts to X through API v2 with OAuth 2.0 user tokens, with image upload and alt text. X charges for each post; see the channels guide for prices and setup. Unclear results are recorded as `uncertain` and never retried automatically
+- `refreshTokenEnv` keeps an X sign-in alive. X replaces the refresh token on every use, so the current one is saved outside the project, in `~/.config/postline/tokens`
+- Lint counts X posts the way X does and fails them over 280 characters, or over 25,000 when the channel sets `longPosts: true`. Alt text over 1,000 characters also fails. Nothing is shortened
+- An answer from X that a retry can't change is marked failed at once
+
 ## 0.4.0
 
 Work with a project from Claude, and publishing you can trust when nobody is watching.

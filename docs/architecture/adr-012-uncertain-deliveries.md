@@ -32,7 +32,7 @@ Where a network lets us make retries safe, we do instead:
   record with the same text exists, the earlier attempt succeeded and is recorded.
 - **Mastodon**: the `Idempotency-Key` header, as before.
 
-LinkedIn and webhooks use `deliver()`.
+LinkedIn, X and webhooks use `deliver()`.
 
 Commands that write the ledger (`publish`, `daemon` checks, `retry`, `mark`) hold an
 exclusive `publish.lock` in the state directory and read the ledger only after
@@ -42,9 +42,10 @@ file and its directory are fsynced before and after the atomic rename.
 ### Retries of clear failures
 
 A clear failure waits before the next attempt (`publish.retryMinutes`, doubling), or
-until the time the network gave in `Retry-After`. LinkedIn answers that a retry
-can't change (400, 401, 402, 403, 404, 413, 422) are recorded as `permanent` and go
-straight to a person. HTTP 408 on the create request counts as unclear.
+until the time the network gave in `Retry-After`. LinkedIn and X answers that a
+retry can't change (400, 401, 402, 403, 404, 413, 422) are recorded as `permanent`
+and go straight to a person. The exception is a 401 from X when `refreshTokenEnv` is
+set, because the next attempt gets a new access token. HTTP 408 on the create request counts as unclear.
 
 Where a retry is safe but the earlier send may have worked (Bluesky, Mastodon), the
 entry also carries `unclear`. Code that edits, moves or deletes a post must check
@@ -56,12 +57,12 @@ would make a post reviewed hours later count as late, and it would be skipped.
 
 ## Consequences
 
-An unclear LinkedIn or webhook result now needs a person, where before it was retried
+An unclear LinkedIn, X or webhook result now needs a person, where before it was retried
 silently. That is a few more manual checks in exchange for no silent duplicates.
 Bluesky record keys encode the scheduled time rather than the send time; Bluesky
 orders feeds by `createdAt`, which is still the real send time.
 
 ## Revisit Trigger
 
-Revisit if LinkedIn adds an idempotency key or a way to look up a post by a client
+Revisit if LinkedIn or X adds an idempotency key or a way to look up a post by a client
 token, or if Bluesky stops accepting client-chosen TIDs for posts.
