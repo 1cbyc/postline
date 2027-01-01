@@ -1,5 +1,3 @@
-// Small text utilities shared by lint and the channel adapters.
-
 const segmenter = new Intl.Segmenter("en", { granularity: "grapheme" });
 
 export function graphemeLength(s: string): number {
@@ -111,9 +109,10 @@ export function findSlashList(s: string): string | undefined {
 /** The phrases that appear as whole words, ignoring case, line breaks, apostrophe style and links. */
 export function findPhrases(s: string, phrases: string[]): string[] {
   const plain = (t: string) => t.replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, " ").trim();
-  const text = plain(s.replace(LINK_RE, " "));
+  const parts = s.split(LINK_RE).map(plain);
   return phrases.filter((phrase) => {
     const escaped = plain(phrase).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, "iu").test(text);
+    const pattern = new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, "iu");
+    return parts.some((part) => pattern.test(part));
   });
 }

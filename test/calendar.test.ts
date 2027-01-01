@@ -30,6 +30,5 @@ test("plan fills only empty slots and the stubs parse", () => {
   const stub = parsePost(readFileSync(created[0]!, "utf8"), created[0]!, cfg);
   assert.equal(stub.status, "draft");
   assert.equal(stub.at, "2026-10-27 15:00");
-  // running again creates nothing new
   assert.equal(planWeek(cfg, "2026-10-27", [existing]).length, 0);
 });

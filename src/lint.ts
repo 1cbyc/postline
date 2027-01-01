@@ -21,7 +21,7 @@ export function lint(cfg: Config, posts: Post[]): Finding[] {
     out.push({ post, rule, severity, message });
 
   const ids = new Map<string, Post>();
-  const slots = new Map<string, Post>();
+  const slots = new Map<string, Post[]>();
 
   for (const post of posts) {
     // A declared draft never publishes, and `postline plan` creates drafts with
@@ -47,9 +47,10 @@ export function lint(cfg: Config, posts: Post[]): Finding[] {
       }
       if (post.when) {
         const key = `${ch}@${post.when.toISOString()}`;
-        const other = slots.get(key);
+        const earlier = slots.get(key) ?? [];
+        const other = post.sharedSlot ? undefined : earlier.find((p) => !p.sharedSlot);
         if (other) add(post, "slot-collision", "error", `${ch} already has "${other.id}" at ${post.at}`);
-        slots.set(key, post);
+        slots.set(key, [...earlier, post]);
       }
       const text = textFor(post, ch);
       const limit = channelLimit(chCfg);
@@ -95,13 +96,13 @@ export function lint(cfg: Config, posts: Post[]): Finding[] {
       if (lower.includes(phrase.toLowerCase())) add(post, "banned-phrase", "error", `contains "${phrase}"`);
     }
 
-    const visible = [all, ...(post.card ? cardText(post.card) : [])].join("\n");
+    const visible = [post.body, ...Object.values(post.variants), ...(post.card ? cardText(post.card) : [])];
     if (!cfg.rules.allowSlashLists) {
-      const marker = findSlashList(visible);
+      const marker = findSlashList(visible.join("\n"));
       if (marker) add(post, "slash-list", "error", `a line starts with "${marker}"; write numbered lists as "${Number.parseInt(marker, 10)}."`);
     }
     if (!post.timely) {
-      const stale = findPhrases(visible, cfg.rules.stalePhrases);
+      const stale = cfg.rules.stalePhrases.filter((phrase) => visible.some((text) => findPhrases(text, [phrase]).length > 0));
       if (stale.length > 0) {
         add(post, "stale-wording", "warn", `${stale.map((p) => `"${p}"`).join(", ")} will read wrong if the post is reused; reword it, or set timely: true`);
       }
@@ -127,7 +128,6 @@ export function lint(cfg: Config, posts: Post[]): Finding[] {
     }
   }
 
-  // Topic cooldown: same topic too close together reads as repetition.
   if (cfg.rules.topicCooldownDays > 0) {
     const withTopic = posts
       .filter((p) => p.status === "ready" && p.topic && p.when)

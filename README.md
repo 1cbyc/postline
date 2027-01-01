@@ -170,9 +170,12 @@ layout and brand adjustments easier to inspect in a browser before publishing.
 | `postline layouts` | List built-in and custom layouts, tokens and stylesheet in use |
 | `postline publish [--dry-run] [--now ISO] [--catch-up] [--only ID]` | Send everything that is due; CI also uses its two-phase prepare/resume flags |
 | `postline daemon [--every MINUTES]` | Publish continuously on an always-on machine, without GitHub Actions; runs doctor daily |
+| `postline mcp` | Let Claude Desktop or Claude Code work with the project ([guide](docs/guides/mcp.md)) |
 | `postline doctor [--offline] [--notify]` | Check tokens, LinkedIn token expiry, Chromium, the ledger and alerts before a post fails |
 | `postline pr-report --base REF` | Markdown report of the posts a pull request changes; used by the GitHub Action |
 | `postline attention [--json]` | List posts that failed, are stuck, were missed or are blocked, and what to do |
+| `postline mcp-http [--port N]` | Let Claude schedule and manage posts as a custom connector; see [docs/mcp.md](docs/mcp.md) |
+| `postline mcp-key create\|list\|revoke` | Manage who can use it, and which projects they see |
 | `postline retry <id> <channel>` | Send a failed, uncertain, stuck or missed post on the next run |
 | `postline mark <id> <channel> <published\|skipped>` | Record an outcome by hand |
 
@@ -201,6 +204,7 @@ Setup for each, including tokens: [docs/guides/channels.md](docs/guides/channels
 - [Self-hosted scheduling without GitHub Actions](docs/guides/self-hosted-scheduling.md)
 - [Previews](docs/guides/previews.md)
 - [Health checks and alerts](docs/guides/health-and-alerts.md)
+- [Use postline from Claude](docs/guides/mcp.md)
 - [Architecture decisions](docs/architecture/README.md)
 
 ## Examples

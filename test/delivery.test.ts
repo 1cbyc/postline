@@ -256,7 +256,6 @@ test("a Mastodon retry deadline survives later failures that happen before sendi
   const broken = { render: async () => Promise.reject(new Error("render failed")) } as unknown as Renderer;
   await publishDue(cfg, [card], ledger, { ...opts(unclear.f, "2026-10-27T13:20:00Z", { renderer: () => broken }), deps: { env, fetch: unclear.f, root: "/" } });
   assert.equal(ledger.get("p1", "mastodon")?.retryBefore, deadline);
-  // Past the deadline, nothing is sent.
   const sent = unclear.calls.length;
   const late = await publishDue(cfg, [p], ledger, { ...opts(unclear.f, "2026-10-27T14:10:00Z"), catchUp: true, deps: { env, fetch: unclear.f, root: "/" } });
   assert.deepEqual(late.map((o) => o.result), ["blocked"]);

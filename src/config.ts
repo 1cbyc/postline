@@ -49,6 +49,8 @@ export interface Rules {
 }
 
 interface ChannelBase {
+  /** Display name for people and tools, e.g. the page name. Never sent to the network. */
+  name?: string;
   maxChars?: number;
 }
 
@@ -346,7 +348,11 @@ function normalizeChannel(name: string, input: unknown): ChannelConfig {
   }
   const type = typeValue as ChannelConfig["type"];
   const maxChars = optionalMaxChars(raw.maxChars, `channels.${name}.maxChars`);
-  const common = maxChars === undefined ? {} : { maxChars };
+  const displayName = optionalString(raw.name, `channels.${name}.name`);
+  const common = {
+    ...(displayName === undefined ? {} : { name: displayName }),
+    ...(maxChars === undefined ? {} : { maxChars }),
+  };
 
   switch (type) {
     case "linkedin": {

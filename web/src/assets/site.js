@@ -1,6 +1,5 @@
 // Small progressive enhancements. Everything works without this file.
 
-// Copy the install command.
 for (const box of document.querySelectorAll("[data-copy]")) {
   const button = box.querySelector("[data-copy-button]");
   const text = box.querySelector("[data-copy-text]");

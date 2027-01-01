@@ -6,13 +6,15 @@ One post per Markdown file anywhere under `posts/`. Files and folders starting w
 ```markdown
 ---
 id: launch-week-1            # optional; defaults to the file name
-at: 2026-10-27 09:00         # local time in the configured timezone
+at: 2026-10-27 09:00         # local time in the configured timezone, or ISO 8601
+                             # with an offset, such as 2026-10-27T09:00-04:00
 status: ready                # ready (default) or draft
 channels: [linkedin]         # defaults to every configured channel
 topic: launch                # used by the repeat-topic check and the brief
 timely: true                 # optional; allows wording from rules.stalePhrases
 image: ../assets/photo.jpg   # PNG or JPEG inside the project root
 alt: Team photo at the offsite
+sharedSlot: true             # only when two posts in one slot is on purpose
 card: { ... }                # see below
 variants:
   bluesky: Shorter text for Bluesky.

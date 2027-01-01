@@ -266,7 +266,6 @@ function errorPage(error: unknown): string {
   );
 }
 
-/** Changes whenever the config or any design file a card depends on changes. */
 function designSignature(cfg: Config): string {
   const files = [cfg.file, cfg.design.tokensFile, cfg.design.stylesheet, ...Object.values(cfg.design.layouts), cfg.brand.logo ? resolve(cfg.root, cfg.brand.logo) : undefined];
   return files

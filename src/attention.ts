@@ -140,7 +140,6 @@ export function attention(cfg: Config, posts: Post[], ledger: Ledger, now: Date)
   return items.sort((a, b) => Number(b.needsAction) - Number(a.needsAction) || (a.scheduledAt ?? "").localeCompare(b.scheduledAt ?? "") || a.post.localeCompare(b.post));
 }
 
-/** The same next steps as commands, for the terminal. */
 export function commandsFor(item: AttentionItem): string[] {
   const target = `${item.post} ${item.channel}`;
   const steps: Record<AttentionAction, string> = {

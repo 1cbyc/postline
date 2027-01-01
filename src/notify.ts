@@ -55,7 +55,6 @@ function title(alerts: Alert[], brand: string): string {
   return `postline (${brand}): ${n} ${doctor ? "health" : "publishing"} problem${n === 1 ? "" : "s"}`;
 }
 
-/** Request for one batch of alerts in the configured format. */
 export function alertRequest(
   notify: NotifyConfig,
   alerts: Alert[],

@@ -64,7 +64,8 @@ function linkedInChecks(name: string, ch: LinkedInChannelConfig, now: Date): Che
   return out;
 }
 
-function requiredEnv(ch: ChannelConfig): string[] {
+/** Environment variables a channel cannot publish without. */
+export function requiredEnv(ch: ChannelConfig): string[] {
   switch (ch.type) {
     case "linkedin":
       return [ch.tokenEnv];
@@ -171,7 +172,6 @@ export async function runDoctor(opts: DoctorOptions): Promise<Check[]> {
   const { cfg, posts, now, env } = opts;
   const checks: Check[] = [{ level: "ok", area: "config", message: `loaded ${cfg.file}` }];
 
-  // Posts and lint.
   const findings = lint(cfg, posts);
   const errors = findings.filter((f) => f.severity === "error");
   const warns = findings.length - errors.length;
@@ -235,13 +235,11 @@ export async function runDoctor(opts: DoctorOptions): Promise<Check[]> {
     checks.push({ level: "info", area: "brand", message: `couldn't check ${unverified.join(", ")}: write those colours as hex or rgb() to have them checked` });
   }
 
-  // Rendering.
   if (posts.some((p) => p.card) && opts.launchChromium) {
     const problem = await opts.launchChromium();
     checks.push(problem ? { level: "error", area: "chromium", message: problem } : { level: "ok", area: "chromium", message: "starts and can render cards" });
   }
 
-  // Channels.
   const used = new Set(posts.flatMap((p) => p.channels));
   const deps: AdapterDeps | undefined = opts.fetch
     ? { env, fetch: opts.fetch, root: cfg.root, requestTimeoutMs: opts.requestTimeoutMs ?? 15_000 }
@@ -277,7 +275,6 @@ export async function runDoctor(opts: DoctorOptions): Promise<Check[]> {
   }
   const publishRunning = isPublishing(cfg.stateDir);
 
-  // Ledger.
   try {
     const ledger = new Ledger(cfg.stateDir);
     let stuck = 0;
@@ -311,7 +308,6 @@ export async function runDoctor(opts: DoctorOptions): Promise<Check[]> {
     checks.push({ level: "warn", area: "lock", message: `${lock} exists but is unreadable; delete it if nothing is running` });
   }
 
-  // Scheduler.
   const workflow = resolve(cfg.root, ".github", "workflows", "postline.yml");
   if (existsSync(workflow)) {
     const pinned = /POSTLINE_VERSION:\s*"?([0-9][^"\s]*)"?/.exec(readFileSync(workflow, "utf8"))?.[1];
@@ -322,7 +318,6 @@ export async function runDoctor(opts: DoctorOptions): Promise<Check[]> {
     }
   }
 
-  // Alerts.
   if (cfg.notify) {
     checks.push(
       notifyUrl(cfg.notify, env)

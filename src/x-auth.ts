@@ -4,13 +4,13 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { expectOk, fetchWithTimeout, PublishError, requireEnv, type AdapterDeps } from "./adapters/types.js";
 import type { XChannelConfig } from "./config.js";
-import { LockedError, withStateLock } from "./lock.js";
+import { withStateLock } from "./lock.js";
 
 export const X_API = "https://api.x.com/2";
 
 /** Refresh this long before the access token runs out (they last two hours). */
 const REFRESH_MARGIN_MS = 5 * 60 * 1000;
-const LOCK_TRIES = 60;
+const LOCK_WAIT_MS = 30_000;
 
 interface SavedToken {
   version: 1;
@@ -61,14 +61,7 @@ function saveToken(dir: string, token: SavedToken): void {
 /** Two processes using one refresh token would sign each other out, so wait for our turn. */
 async function withTokenLock<T>(dir: string, fn: () => Promise<T>): Promise<T> {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  for (let i = 0; ; i++) {
-    try {
-      return await withStateLock(dir, fn);
-    } catch (error) {
-      if (!(error instanceof LockedError) || i >= LOCK_TRIES) throw error;
-      await new Promise((done) => setTimeout(done, 500));
-    }
-  }
+  return withStateLock(dir, fn, { waitMs: LOCK_WAIT_MS });
 }
 
 /** Environment variables the channel can't work without. */

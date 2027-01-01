@@ -212,7 +212,6 @@ export class Renderer {
     return { file, width, height, mime, cached: false, hash, ...(libraryFile ? { libraryFile } : {}) };
   }
 
-  /** Writes the HTML next to the image, handy for tweaking the template in a browser. */
   writeHtml(post: Post): string {
     if (!post.card) throw new Error(`${post.id} has no card`);
       assertSafeFileStem(post.id, "post id");
