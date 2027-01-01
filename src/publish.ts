@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { extname } from "node:path";
 import type { Config } from "./config.js";
 import { type Post, textFor } from "./content.js";
-import { Ledger } from "./ledger.js";
+import { type Entry, Ledger } from "./ledger.js";
 import { lint } from "./lint.js";
 import { createAdapter, DeliveryUncertainError, PublishError, type AdapterDeps, type MediaInput } from "./adapters/index.js";
 import type { Renderer } from "./render/png.js";
@@ -27,7 +27,7 @@ export interface PublishOptions {
 export interface Outcome {
   post: string;
   channel: string;
-  result: "prepared" | "published" | "dry-run" | "failed" | "uncertain" | "skipped" | "blocked";
+  result: "prepared" | "published" | "dry-run" | "failed" | "uncertain" | "skipped" | "blocked" | "waiting";
   detail?: string;
 }
 
@@ -68,6 +68,24 @@ async function mediaFor(post: Post, opts: PublishOptions, cache: Map<string, Med
   }
   cache.set(post.id, media);
   return media;
+}
+
+const MAX_BACKOFF_MS = 6 * 60 * 60 * 1000;
+
+/** When to try a failed post again, or undefined when it has used up its attempts. */
+export function nextAttempt(cfg: Config, attempts: number, now: Date, limits: { retryAt?: Date | undefined; retryBefore?: number | undefined } = {}): Date | undefined {
+  if (attempts >= cfg.publish.maxAttempts) return undefined;
+  const t = now.getTime();
+  const backoff = Math.min(cfg.publish.retryMinutes * 60_000 * 2 ** Math.max(0, attempts - 1), MAX_BACKOFF_MS);
+  const asked = limits.retryAt?.getTime() ?? 0;
+  let at = Math.max(t + backoff, asked);
+  // Past this deadline a retry could post twice, so don't back off beyond it.
+  // If the platform wants a longer wait than that, no safe retry is left: wait for
+  // the deadline, when the next run hands the post to a person.
+  if (limits.retryBefore !== undefined && at >= limits.retryBefore) {
+    at = asked >= limits.retryBefore ? limits.retryBefore : Math.max(asked, t + Math.max(0, limits.retryBefore - t) / 2);
+  }
+  return new Date(at);
 }
 
 /** Adapters prefix errors with the channel name; the log line already shows it. */
@@ -118,9 +136,20 @@ export async function publishDue(cfg: Config, posts: Post[], ledger: Ledger, opt
       opts.log(`! ${tag}: gave up after ${entry.attempts} attempts (${reason}); fix it, then run "postline retry ${post.id} ${channel}"`);
       continue;
     }
+    if (entry?.status === "failed" && entry.permanent) {
+      const reason = withoutChannel(entry.error ?? "unknown error", channel);
+      outcomes.push({ post: post.id, channel, result: "blocked", detail: `not retrying: ${reason}` });
+      opts.log(`! ${tag}: not retrying, the answer won't change (${reason}); fix it, then run "postline retry ${post.id} ${channel}"`);
+      continue;
+    }
     if (broken.has(post.id)) {
       outcomes.push({ post: post.id, channel, result: "blocked", detail: "post has lint errors" });
       opts.log(`! ${tag}: has lint errors, not publishing`);
+      continue;
+    }
+    if (entry?.status === "failed" && entry.nextAttemptAt && opts.now.getTime() < Date.parse(entry.nextAttemptAt)) {
+      outcomes.push({ post: post.id, channel, result: "waiting", detail: `retry at ${entry.nextAttemptAt}` });
+      opts.log(`- ${tag}: failed ${entry.attempts} time${entry.attempts === 1 ? "" : "s"}, trying again after ${entry.nextAttemptAt}`);
       continue;
     }
     const lateBy = (opts.now.getTime() - post.when!.getTime()) / 60_000;
@@ -163,7 +192,8 @@ export async function publishDue(cfg: Config, posts: Post[], ledger: Ledger, opt
       const message = withoutChannel((err as Error).message, channel);
       // A prepared entry already counted this attempt.
       const attempts = (entry?.attempts ?? 0) + (opts.resumePrepared ? 0 : 1);
-      ledger.set(post.id, channel, { status: "failed", error: message, attempts }, new Date());
+      const next = nextAttempt(cfg, attempts, clock(), { retryBefore: entry?.retryBefore ? Date.parse(entry.retryBefore) : undefined });
+      ledger.set(post.id, channel, { status: "failed", error: message, attempts, ...(next ? { nextAttemptAt: next.toISOString() } : {}) }, new Date());
       ledger.save();
       outcomes.push({ post: post.id, channel, result: "failed", detail: message });
       opts.log(`x ${tag}: ${message}`);
@@ -218,7 +248,18 @@ export async function publishDue(cfg: Config, posts: Post[], ledger: Ledger, opt
           ledger.save();
           continue;
         }
-        ledger.set(post.id, channel, { status: "failed", error: message, ...(retryBefore ? { retryBefore: retryBefore.toISOString() } : {}) }, new Date());
+        const failure: Partial<Entry> & { status: "failed" } = { status: "failed", error: message };
+        if (retryBefore) failure.retryBefore = retryBefore.toISOString();
+        if (err instanceof PublishError && err.unclear) failure.unclear = true;
+        if (err instanceof PublishError && err.permanent) failure.permanent = true;
+        else {
+          const next = nextAttempt(cfg, ledger.get(post.id, channel)?.attempts ?? 1, clock(), {
+            retryAt: err instanceof PublishError ? err.retryAt : undefined,
+            retryBefore: binding ?? (pending ? Date.parse(pending) : undefined),
+          });
+          if (next) failure.nextAttemptAt = next.toISOString();
+        }
+        ledger.set(post.id, channel, failure, new Date());
         outcomes.push({ post: post.id, channel, result: "failed", detail: message });
         opts.log(`x ${tag}: ${message}`);
       }

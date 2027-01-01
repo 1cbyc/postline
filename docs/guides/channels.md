@@ -34,6 +34,25 @@ company pages (scope `w_organization_social`), or "Share on LinkedIn" for a memb
 (`w_member_social`). Generate a token for an admin of the page and store it as
 `LINKEDIN_ACCESS_TOKEN`.
 
+To post on several pages, add one channel per page. They can share a token when
+the same person has a role on each page:
+
+```yaml
+company:
+  type: linkedin
+  organization: "<page id>"
+studio:
+  type: linkedin
+  organization: "<other page id>"
+```
+
+The token's owner needs the page role Administrator, Content administrator or
+Direct sponsored content poster. `postline doctor` checks this without posting
+when the token also has `r_organization_admin` or `rw_organization_admin`.
+
+An image is uploaded first, and the post is only created once LinkedIn reports the
+image as ready. If LinkedIn can't process it, nothing is posted.
+
 LinkedIn tokens expire (60 days by default) and can't be inspected, so tell
 postline when yours runs out with `tokenExpires:`. `postline doctor` then warns
 14 days ahead, and with alerts configured the daemon tells you on its daily check.
@@ -110,7 +129,7 @@ Headers: `X-Postline-Delivery` (stable, use it to de-duplicate) and, when the se
 is set, `X-Postline-Signature: sha256=<hex HMAC of the raw body>`. Any 2xx counts
 as success. If the response is JSON with `id` or `url`, those are recorded.
 
-A 4xx is retried on the next run. A timeout, dropped connection or 5xx is recorded
+A 4xx other than 408 is retried after a wait (`publish.retryMinutes`, or longer when your receiver sends `Retry-After` with a 429). A timeout, 408, dropped connection or 5xx is recorded
 as `uncertain` and not retried, because your receiver may already have acted on it.
 Check it, then run `postline mark` or `postline retry`.
 
