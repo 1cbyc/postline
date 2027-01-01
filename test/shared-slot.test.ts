@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { postsInSlot, slotsBetween, slotsForWeek, weekOf } from "../src/calendar.js";
@@ -80,7 +81,7 @@ test("postline retry reports an entry that doesn't exist", () => {
 
 test("a lock that needs removing by hand is reported at once", async () => {
   const dir = tmp();
-  writeFileSync(join(dir, "publish.lock"), JSON.stringify({ pid: 1, host: "another-machine", since: new Date().toISOString() }));
+  writeFileSync(join(dir, "publish.lock"), JSON.stringify({ pid: 1, host: `not-${hostname()}`, since: new Date().toISOString() }));
   const started = Date.now();
   await assert.rejects(withStateLock(dir, async () => {}, { waitMs: 10_000 }), LockedError);
   assert.ok(Date.now() - started < 3_000);
