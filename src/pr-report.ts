@@ -44,7 +44,6 @@ export function gitChanges(root: string, base: string): string[] {
   return out.split("\0").filter(Boolean);
 }
 
-/** Which posts to show for a list of changed project-relative paths. */
 export function selectChanges(cfg: Config, posts: Post[], changed: string[]): ChangeSet {
   const files = new Set(changed.map((path) => resolve(cfg.root, path)));
   const designFiles = [cfg.file, cfg.design.tokensFile, cfg.design.stylesheet, ...Object.values(cfg.design.layouts)].filter(

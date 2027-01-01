@@ -268,7 +268,6 @@ export function loadPosts(cfg: Config): Post[] {
   return walk(cfg.postsDir).map((file) => parsePost(readFileSync(file, "utf8"), file, cfg));
 }
 
-/** Every piece of text a card can show, one entry per field. */
 export function cardText(card: CardSpec): string[] {
   const strings = (value: CardData | undefined): string[] => {
     if (typeof value === "string") return [value];

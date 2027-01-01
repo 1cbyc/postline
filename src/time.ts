@@ -51,7 +51,6 @@ export function tzOffset(date: Date, tz: string): number {
   return asUtc - Math.floor(date.getTime() / 1000) * 1000;
 }
 
-/** Wall-clock date + time in `tz` -> UTC instant. */
 export function zonedToUtc(date: string, time: string, tz: string): Date {
   const [year, month, day] = dateParts(date);
   const t = TIME_RE.exec(time);

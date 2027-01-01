@@ -124,7 +124,6 @@ export function lint(cfg: Config, posts: Post[]): Finding[] {
     }
   }
 
-  // Topic cooldown: same topic too close together reads as repetition.
   if (cfg.rules.topicCooldownDays > 0) {
     const withTopic = posts
       .filter((p) => p.status === "ready" && p.topic && p.when)

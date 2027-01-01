@@ -120,7 +120,6 @@ export function tokenTree(tokens: TokenMap): Record<string, unknown> {
   return tree;
 }
 
-/** Finds custom layouts: every <name>.html in the templates folder. */
 export function discoverLayouts(dir: string): Record<string, string> {
   if (!existsSync(dir) || !statSync(dir).isDirectory()) throw new DesignError(`design.templates folder not found: ${dir}`);
   const layouts: Record<string, string> = {};

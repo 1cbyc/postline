@@ -49,7 +49,6 @@ test("publishes due posts once and records them", async () => {
   assert.equal(body.commentary, "Hello \\(world\\) {hashtag|\\#|AI}");
   assert.equal(ledger.get("p1", "linkedin")?.status, "published");
 
-  // reload from disk: second run sends nothing
   const again = await publishDue(cfg, [p], new Ledger(cfg.stateDir), opts(f, "2026-10-27T13:20:00Z"));
   assert.equal(again.length, 0);
   assert.equal(calls.length, 1);

@@ -1,5 +1,3 @@
-// Small text utilities shared by lint and the channel adapters.
-
 const segmenter = new Intl.Segmenter("en", { granularity: "grapheme" });
 
 export function graphemeLength(s: string): number {
