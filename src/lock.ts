@@ -37,8 +37,26 @@ function isRunning(pid: number): boolean {
  * two postline processes never read and write the ledger at the same time.
  * A lock left behind by a process that died on this machine is taken over;
  * one held from another machine (e.g. a shared folder) has to be removed by hand.
+ * With `waitMs`, a busy lock is retried for that long before giving up.
  */
-export async function withStateLock<T>(stateDir: string, fn: () => Promise<T>): Promise<T> {
+export async function withStateLock<T>(stateDir: string, fn: () => Promise<T>, options: { waitMs?: number } = {}): Promise<T> {
+  const deadline = Date.now() + (options.waitMs ?? 0);
+  for (;;) {
+    let started = false;
+    try {
+      return await holdStateLock(stateDir, () => {
+        started = true;
+        return fn();
+      });
+    } catch (error) {
+      // Only wait for the lock itself; never run fn twice.
+      if (started || !(error instanceof LockedError) || Date.now() >= deadline) throw error;
+      await new Promise((done) => setTimeout(done, 100));
+    }
+  }
+}
+
+async function holdStateLock<T>(stateDir: string, fn: () => Promise<T>): Promise<T> {
   mkdirSync(stateDir, { recursive: true });
   const file = join(stateDir, "publish.lock");
   const me: Holder = { pid: process.pid, host: hostname(), since: new Date().toISOString() };

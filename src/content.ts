@@ -3,7 +3,7 @@ import { join, relative, basename, extname, resolve } from "node:path";
 import YAML from "yaml";
 import type { Config, CardSize } from "./config.js";
 import { isSafeFileStem } from "./path.js";
-import { parseLocal } from "./time.js";
+import { parseAt } from "./time.js";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -46,6 +46,8 @@ export interface Post {
   card?: CardSpec;
   image?: string;
   alt?: string;
+  /** Set when someone chose to put two posts in one slot; lint then allows the overlap. */
+  sharedSlot?: boolean;
   problems: string[];
 }
 
@@ -183,6 +185,26 @@ export function splitFrontMatter(src: string): { data: unknown; body: string } {
   return { data: YAML.parse(match[1]!) ?? {}, body: match[2]! };
 }
 
+export interface PostEdit {
+  /** Front matter keys to set; null removes the key. Other keys and comments are kept. */
+  front?: Record<string, unknown>;
+  body?: string;
+}
+
+/** Change a post file's text without disturbing the parts the edit doesn't name. */
+export function editPostSource(src: string, edit: PostEdit): string {
+  const text = src.replace(/^\uFEFF/, "");
+  const match = FM_RE.exec(text);
+  const doc = YAML.parseDocument(match?.[1] ?? "");
+  if (doc.errors.length > 0) throw new Error(`front matter is not valid YAML: ${doc.errors[0]!.message}`);
+  for (const [key, value] of Object.entries(edit.front ?? {})) {
+    if (value === null) doc.delete(key);
+    else doc.set(key, value);
+  }
+  const body = edit.body ?? (match ? match[2]! : text);
+  return `---\n${doc.toString({ lineWidth: 0 }).trimEnd()}\n---\n\n${body.trim()}\n`;
+}
+
 export function parsePost(src: string, file: string, cfg: Config): Post {
   const problems: string[] = [];
   let parsed: unknown = {};
@@ -203,7 +225,7 @@ export function parsePost(src: string, file: string, cfg: Config): Post {
   let when: Date | undefined;
   if (at) {
     try {
-      when = parseLocal(at, cfg.timezone);
+      when = parseAt(at, cfg.timezone);
     } catch (error) {
       problems.push((error as Error).message);
     }
@@ -231,6 +253,7 @@ export function parsePost(src: string, file: string, cfg: Config): Post {
   const imageValue = optionalString(data.image, "image", problems);
   const alt = optionalString(data.alt, "alt", problems);
   if (data.timely != null && typeof data.timely !== "boolean") problems.push("timely must be true or false");
+  if (data.sharedSlot != null && typeof data.sharedSlot !== "boolean") problems.push("sharedSlot must be true or false");
   const card = parseCard(data.card, problems, Object.keys(cfg.design.layouts));
   return {
     id,
@@ -247,6 +270,7 @@ export function parsePost(src: string, file: string, cfg: Config): Post {
     ...(card === undefined ? {} : { card }),
     ...(imageValue === undefined ? {} : { image: resolve(file, "..", imageValue) }),
     ...(alt === undefined ? {} : { alt }),
+    ...(data.sharedSlot === true ? { sharedSlot: true } : {}),
     problems,
   };
 }

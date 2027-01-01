@@ -87,6 +87,33 @@ export function parseLocal(value: string, tz: string): Date {
   return zonedToUtc(m[1]!, m[2]!, tz);
 }
 
+const INSTANT_RE = /^(\d{4}-\d{2}-\d{2})[T ]([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d)(?:\.\d+)?)?(Z|[+-](?:0\d|1[0-4]):[0-5]\d)$/i;
+
+/**
+ * Parse an ISO 8601 date and time that carries its own offset, such as
+ * 2026-10-27T09:00-04:00 or 2026-10-27T13:00:00Z. Returns undefined when the
+ * value has no offset, so callers can decide what a bare local time means.
+ */
+export function parseInstant(value: string): Date | undefined {
+  const m = INSTANT_RE.exec(value.trim());
+  if (!m) return undefined;
+  dateParts(m[1]!); // Date.parse rolls 2026-02-30 over to March
+  return new Date(`${m[1]}T${m[2]}:${m[3]}:${m[4] ?? "00"}${m[5]!.toUpperCase()}`);
+}
+
+/** A post's `at`: local "YYYY-MM-DD HH:MM" in `tz`, or ISO 8601 with an offset. */
+export function parseAt(value: string, tz: string): Date {
+  return parseInstant(value) ?? parseLocal(value, tz);
+}
+
+/** UTC instant as ISO 8601 with `tz`'s offset, e.g. 2026-10-27T09:00:00-04:00. */
+export function toZonedIso(date: Date, tz: string): string {
+  const offset = tzOffset(date, tz);
+  const minutes = Math.round(Math.abs(offset) / 60_000);
+  const local = new Date(date.getTime() + offset).toISOString().slice(0, 19);
+  return `${local}${offset < 0 ? "-" : "+"}${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+}
+
 export function localDate(date: Date, tz: string): string {
   const p = parts(date, tz);
   return `${p.year}-${pad(p.month!)}-${pad(p.day!)}`;

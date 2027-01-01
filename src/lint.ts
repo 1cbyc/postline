@@ -21,7 +21,7 @@ export function lint(cfg: Config, posts: Post[]): Finding[] {
     out.push({ post, rule, severity, message });
 
   const ids = new Map<string, Post>();
-  const slots = new Map<string, Post>();
+  const slots = new Map<string, Post[]>();
 
   for (const post of posts) {
     // A declared draft never publishes, and `postline plan` creates drafts with
@@ -47,9 +47,10 @@ export function lint(cfg: Config, posts: Post[]): Finding[] {
       }
       if (post.when) {
         const key = `${ch}@${post.when.toISOString()}`;
-        const other = slots.get(key);
+        const earlier = slots.get(key) ?? [];
+        const other = post.sharedSlot ? undefined : earlier.find((p) => !p.sharedSlot);
         if (other) add(post, "slot-collision", "error", `${ch} already has "${other.id}" at ${post.at}`);
-        slots.set(key, post);
+        slots.set(key, [...earlier, post]);
       }
       const text = textFor(post, ch);
       const limit = channelLimit(chCfg);
