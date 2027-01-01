@@ -88,6 +88,18 @@ test("warns about wording that goes stale unless the post is timely", () => {
   assert.deepEqual(found(at, "USAToday wrote this weekend: test.example/today/x"), []);
 });
 
+test("stale wording is matched inside one piece of text, including card numbers", () => {
+  const cfg = rules({ stalePhrases: ["this week", "2026", "true", "a | b"] });
+  const at = "at: 2026-10-27 09:00\nchannels: [linkedin]";
+  const found = (front: string, body: string) => lint(cfg, [post(cfg, front, body)]).filter((f) => f.rule === "stale-wording");
+  assert.deepEqual(found(at, "Read this https://test.example/a week after week."), []);
+  assert.deepEqual(found(at, "Plan a https://test.example/x b."), []);
+  assert.deepEqual(found(`${at}\ncard:\n  headline: [Week one]`, "Read this"), []);
+  assert.deepEqual(found(`${at}\nvariants:\n  linkedin: Week one`, "Read this"), []);
+  assert.equal(found(`${at}\ncard:\n  headline: [Hi]\n  data: {active: true}`, "Fine.").length, 1);
+  assert.equal(found(`${at}\ncard:\n  headline: [Hi]\n  data: {year: 2026}`, "Fine.").length, 1);
+});
+
 test("timely must be a boolean", () => {
   const cfg = config();
   const got = lint(cfg, [post(cfg, "at: 2026-10-27 09:00\nchannels: [linkedin]\ntimely: soon")]);

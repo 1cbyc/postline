@@ -92,13 +92,13 @@ export function lint(cfg: Config, posts: Post[]): Finding[] {
       if (lower.includes(phrase.toLowerCase())) add(post, "banned-phrase", "error", `contains "${phrase}"`);
     }
 
-    const visible = [all, ...(post.card ? cardText(post.card) : [])].join("\n");
+    const visible = [post.body, ...Object.values(post.variants), ...(post.card ? cardText(post.card) : [])];
     if (!cfg.rules.allowSlashLists) {
-      const marker = findSlashList(visible);
+      const marker = findSlashList(visible.join("\n"));
       if (marker) add(post, "slash-list", "error", `a line starts with "${marker}"; write numbered lists as "${Number.parseInt(marker, 10)}."`);
     }
     if (!post.timely) {
-      const stale = findPhrases(visible, cfg.rules.stalePhrases);
+      const stale = cfg.rules.stalePhrases.filter((phrase) => visible.some((text) => findPhrases(text, [phrase]).length > 0));
       if (stale.length > 0) {
         add(post, "stale-wording", "warn", `${stale.map((p) => `"${p}"`).join(", ")} will read wrong if the post is reused; reword it, or set timely: true`);
       }
