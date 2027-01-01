@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `rules.allowSlashLists: false` makes a line numbered `1 //` a lint error, in post text, variants and cards. Numbered lists are written `1.`
+- `rules.stalePhrases` lists wording that dates a post ("tomorrow", "this week"). Lint warns when a post or its card uses one, unless the post sets `timely: true`
+
 ## 0.3.2
 
 Safer rendering, and fewer ways for a post to go wrong.

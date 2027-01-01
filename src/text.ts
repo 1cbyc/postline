@@ -66,3 +66,18 @@ export function findMojibake(s: string): string | undefined {
 export function firstLine(s: string): string {
   return s.split(/\r?\n/).find((l) => l.trim().length > 0)?.trim() ?? "";
 }
+
+/** The marker of the first line numbered "1 //" instead of "1.", if there is one. */
+export function findSlashList(s: string): string | undefined {
+  return /^[^\S\r\n]*(\d+[^\S\r\n]*\/\/)/m.exec(s)?.[1];
+}
+
+/** The phrases that appear as whole words, ignoring case, line breaks, apostrophe style and links. */
+export function findPhrases(s: string, phrases: string[]): string[] {
+  const plain = (t: string) => t.replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, " ").trim();
+  const text = plain(s.replace(LINK_RE, " "));
+  return phrases.filter((phrase) => {
+    const escaped = plain(phrase).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, "iu").test(text);
+  });
+}
