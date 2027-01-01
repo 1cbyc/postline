@@ -62,7 +62,7 @@ claude mcp add --transport http postline https://postline.nsisong.com/mcp \
 - **Your rules apply.** Length limits and the config's `rules` are checked before
   anything is saved. If `requireImage` is on, a post needs an image.
 - **Errors** end with a code: `slot_taken`, `rejected`, `in_past`, `already_sent`,
-  `needs_review`, `needs_new_time`, `cancelled`, `not_found`, `busy`, `nothing_to_change`,
+  `needs_review`, `needs_new_time`, `cancelled`, `not_found`, `busy`, `locked`, `nothing_to_change`,
   `invalid_input`, `config` (the project's config needs fixing) or `internal`.
 - **Git:** new posts are files in `posts/mcp/`. Commit them when you want them in
   history. If GitHub Actions does your publishing, they only go out once pushed.

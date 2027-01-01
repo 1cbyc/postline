@@ -334,6 +334,13 @@ test("edits wait for a publish run, then say it's busy", async (t) => {
   assert.ok((await call("schedule_post", { account_id: "acme/linkedin", text: "Hi", scheduled_at: SLOT })).ok);
 });
 
+test("a lock left by another machine is reported as needing a person", async (t) => {
+  const { root, call } = await setup(t);
+  mkdirSync(join(root, ".postline"), { recursive: true });
+  writeFileSync(join(root, ".postline", "publish.lock"), JSON.stringify({ pid: 1, host: "another-machine", since: NOW.toISOString() }));
+  assert.match((await call("schedule_post", { account_id: "acme/linkedin", text: "Hi", scheduled_at: SLOT })).text, /publish\.lock.*\[locked\]/);
+});
+
 test("upload_media checks the real file type and size", async (t) => {
   const { call } = await setup(t);
   const up = (args: Record<string, unknown>) => call("upload_media", { filename: "a.png", mime_type: "image/png", ...args });

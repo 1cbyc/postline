@@ -26,7 +26,8 @@ export type ManageCode =
   | "cancelled"
   | "nothing_to_change"
   | "needs_new_time"
-  | "busy";
+  | "busy"
+  | "locked";
 
 /** A refusal the caller can act on. The message is written to be shown as is. */
 export class ManageError extends Error {
@@ -348,7 +349,11 @@ export class Manager {
     try {
       return await withStateLock(this.cfg.stateDir, async () => fn(), { waitMs: this.lockWaitMs });
     } catch (error) {
-      if (error instanceof LockedError) throw new ManageError("busy", "Postline is publishing right now, so nothing was changed. Try again in a minute.");
+      if (error instanceof LockedError) {
+        throw error.busy
+          ? new ManageError("busy", "Postline is publishing right now, so nothing was changed. Try again in a minute.")
+          : new ManageError("locked", "Another machine holds this project's publish lock, so nothing was changed. Trying again won't help: if that machine is no longer publishing, someone must delete .postline/publish.lock in the project on the server.");
+      }
       throw error;
     }
   }
