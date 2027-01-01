@@ -469,6 +469,29 @@ p {
   color: #b9e6c9;
 }
 
+.terminal .wraps {
+  white-space: pre-wrap;
+}
+
+.t-word {
+  white-space: nowrap;
+}
+
+.t-mark {
+  display: inline-block;
+  width: 2ch;
+  margin-left: -2ch;
+}
+
+.t-line {
+  display: block;
+  padding-left: 2ch;
+}
+
+.t-bad {
+  color: #ff9d9d;
+}
+
 .arrow {
   display: grid;
   place-items: center;
@@ -504,6 +527,60 @@ p {
 
 .card-shot code {
   color: var(--night-text);
+}
+
+/* Home: use it from Claude */
+
+.assistant {
+  padding-top: clamp(4.5rem, 10vw, 8rem);
+}
+
+.assistant .section-title {
+  margin-bottom: 1.25rem;
+}
+
+.assistant-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: clamp(2rem, 5vw, 4rem);
+}
+
+.assistant p {
+  max-width: 40rem;
+  color: var(--muted);
+}
+
+.assistant-grid p:first-child {
+  margin-top: 0;
+}
+
+.assistant .install {
+  max-width: 100%;
+  margin-block: 0.5rem;
+}
+
+.assistant .install code {
+  min-width: 0;
+  overflow-x: auto;
+  font-size: 0.85rem;
+}
+
+.assistant h3 {
+  margin: 0 0 1rem;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.asks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.asks li {
+  padding-block: 0.9rem;
+  border-bottom: 1px solid var(--line);
 }
 
 /* Home: ledger list */
@@ -568,6 +645,24 @@ p {
 }
 
 .week-grid p {
+  color: var(--muted);
+}
+
+.checks {
+  margin: 1.5rem 0;
+}
+
+.checks div {
+  padding-block: 0.8rem;
+  border-top: 1px solid var(--line);
+}
+
+.checks dt {
+  font-weight: 500;
+}
+
+.checks dd {
+  margin: 0;
   color: var(--muted);
 }
 
@@ -1057,6 +1152,7 @@ p {
     max-width: 34rem;
   }
 
+  .assistant-grid,
   .week-grid,
   .levels-grid {
     grid-template-columns: minmax(0, 1fr);
