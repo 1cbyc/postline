@@ -272,6 +272,7 @@ export function loadPosts(cfg: Config): Post[] {
 export function cardText(card: CardSpec): string[] {
   const strings = (value: CardData | undefined): string[] => {
     if (typeof value === "string") return [value];
+    if (typeof value === "number" || value === true) return [String(value)];
     if (Array.isArray(value)) return value.flatMap(strings);
     return typeof value === "object" ? Object.values(value).flatMap(strings) : [];
   };
