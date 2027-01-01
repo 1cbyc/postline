@@ -174,6 +174,8 @@ layout and brand adjustments easier to inspect in a browser before publishing.
 | `postline doctor [--offline] [--notify]` | Check tokens, LinkedIn token expiry, Chromium, the ledger and alerts before a post fails |
 | `postline pr-report --base REF` | Markdown report of the posts a pull request changes; used by the GitHub Action |
 | `postline attention [--json]` | List posts that failed, are stuck, were missed or are blocked, and what to do |
+| `postline mcp-http [--port N]` | Let Claude schedule and manage posts as a custom connector; see [docs/mcp.md](docs/mcp.md) |
+| `postline mcp-key create\|list\|revoke` | Manage who can use it, and which projects they see |
 | `postline retry <id> <channel>` | Send a failed, uncertain, stuck or missed post on the next run |
 | `postline mark <id> <channel> <published\|skipped>` | Record an outcome by hand |
 

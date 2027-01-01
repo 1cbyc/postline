@@ -22,6 +22,7 @@ import { startPreview } from "./preview.js";
 import { buildReport, gitChanges, keepImage, RESTYLE_LIMIT, selectChanges, type ChangeSet, type RenderedImage } from "./pr-report.js";
 import { BUILT_IN_LAYOUTS } from "./design.js";
 import type { CardSize } from "./config.js";
+import { AccessError, AccessStore, defaultAccessFile, projectRef } from "./mcp/access.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pkgRoot = resolve(here, "..", "..");
@@ -74,6 +75,12 @@ Commands
   retry <id> <channel>     clear a stuck, uncertain or failed entry so it sends again
   mark <id> <channel> <published|skipped> [--url URL]
                            record the outcome yourself (e.g. an uncertain post that did go out)
+  mcp-http [--port N] [--host ADDR]
+                           serve this machine's projects to Claude over HTTP
+                           (default 127.0.0.1:4410); put an HTTPS proxy in front
+  mcp-key create <user> <project-dir>... | list | revoke <key-id>
+                           manage who can use mcp-http, and which projects they see
+                           (both take --access FILE; default ~/.config/postline/mcp-access.json)
 
 Global options
   --cwd DIR                project directory (default: current)
@@ -231,6 +238,36 @@ async function doctorCommand(cwd: string, configFile: string | undefined, args: 
     if (sent && !quiet) console.log(`sent ${sent} alert${sent === 1 ? "" : "s"}`);
   }
   return errors > 0 ? 1 : 0;
+}
+
+function mcpKeyCommand(cwd: string, rest: string[], args: Args): number {
+  const store = new AccessStore(resolve(cwd, str(args, "access") ?? defaultAccessFile()));
+  const [action, ...values] = rest;
+  if (action === "create" && values.length >= 2) {
+    const projects = values.slice(1).map((value) => projectRef(value, cwd));
+    for (const p of projects) loadConfig(p.path); // a typo should fail here, not in Claude
+    const { key, record } = store.create(values[0]!, projects);
+    console.log(`key ${record.id} for ${record.user}: ${projects.map((p) => `${p.id} (${p.path})`).join(", ")}\n`);
+    console.log(key);
+    console.log("\nCopy it now; it isn't stored and can't be shown again.");
+    return 0;
+  }
+  if (action === "list" && values.length === 0) {
+    const keys = store.keys();
+    if (keys.length === 0) console.log("no keys");
+    for (const k of keys) console.log(`${k.id}  ${k.user.padEnd(16)} ${k.createdAt.slice(0, 10)}  ${k.projects.map((p) => p.id).join(", ")}`);
+    return 0;
+  }
+  if (action === "revoke" && values.length === 1) {
+    if (!store.revoke(values[0]!)) {
+      console.error(`no key ${values[0]}`);
+      return 1;
+    }
+    console.log(`revoked ${values[0]}`);
+    return 0;
+  }
+  console.error("usage: postline mcp-key create <user> <project-dir>... | list | revoke <key-id>");
+  return 1;
 }
 
 async function main(argv: string[]): Promise<number> {
@@ -393,6 +430,32 @@ async function main(argv: string[]): Promise<number> {
     const server = await startPreview({ cwd, ...(configFile ? { configFile } : {}), port, log: (line) => console.error(yellow(line)) });
     console.log(`postline preview at ${server.url} (Ctrl+C to stop)`);
     if (args.flags.open) openPath(server.url);
+    await new Promise<void>((done) => {
+      process.once("SIGINT", done);
+      process.once("SIGTERM", done);
+    });
+    await server.close();
+    return 0;
+  }
+
+  if (cmd === "mcp-key") return mcpKeyCommand(cwd, rest, args);
+  if (cmd === "mcp-http") {
+    const portFlag = str(args, "port") ?? "4410";
+    const port = Number(portFlag);
+    if (!Number.isSafeInteger(port) || port < 0 || port > 65_535) throw new ConfigError(`--port "${portFlag}" is not a port number`);
+    const accessFile = resolve(cwd, str(args, "access") ?? defaultAccessFile());
+    // Loaded here so the other commands don't pay for the MCP library.
+    const { startMcpHttp } = await import("./mcp/http.js");
+    const server = await startMcpHttp({
+      accessFile,
+      mediaDir: join(dirname(accessFile), "mcp-media"),
+      host: str(args, "host") ?? "127.0.0.1",
+      port,
+      version: packageVersion(),
+      log: (line) => console.log(`[${new Date().toISOString()}] ${line}`),
+    });
+    console.log(`postline MCP server at ${server.url} (Ctrl+C to stop)`);
+    if (new AccessStore(accessFile).keys().length === 0) console.error(yellow("no keys yet, so nobody can connect; run `postline mcp-key create <user> <project-dir>`"));
     await new Promise<void>((done) => {
       process.once("SIGINT", done);
       process.once("SIGTERM", done);
@@ -597,7 +660,7 @@ async function main(argv: string[]): Promise<number> {
 main(process.argv.slice(2)).then(
   (code) => process.exit(code),
   (err) => {
-    const message = err instanceof ConfigError ? `config: ${err.message}` : err instanceof LockedError ? err.message : (err as Error).stack ?? String(err);
+    const message = err instanceof ConfigError ? `config: ${err.message}` : err instanceof LockedError || err instanceof AccessError ? err.message : (err as Error).stack ?? String(err);
     console.error(red(message));
     process.exit(1);
   },

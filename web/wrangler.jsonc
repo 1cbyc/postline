@@ -1,16 +1,20 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // A Worker that only serves static assets: no script, no Pages.
+  // Static assets, plus a small script that only runs for /mcp. No Pages.
   // Must match the Worker that Workers Builds is connected to in the dashboard.
   "name": "postline",
   // The Nidfultechnologies account, which owns the Worker. Not a secret; it stops
   // wrangler asking which account to use when you're logged into several.
   "account_id": "66325b84ab3d7f68924034bdf5227e65",
   "compatibility_date": "2026-10-30",
+  "main": "worker/index.ts",
+  // Where `postline mcp-http` is reachable over HTTPS. While this is empty, /mcp answers 503.
+  "vars": { "MCP_ORIGIN": "" },
   "assets": {
     "directory": "./dist",
     "html_handling": "auto-trailing-slash",
-    "not_found_handling": "404-page"
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/mcp"]
   },
   "routes": [{ "pattern": "postline.nsisong.com", "custom_domain": true }],
   "workers_dev": false,

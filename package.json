@@ -29,6 +29,7 @@
     "templates",
     "docs/architecture",
     "docs/guides",
+    "docs/mcp.md",
     "CHANGELOG.md",
     "README.md",
     "SECURITY.md",
