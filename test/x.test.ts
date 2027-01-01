@@ -64,15 +64,15 @@ function opts(f: typeof fetch, env: NodeJS.ProcessEnv = { X_ACCESS_TOKEN: "t" },
 const xConfig = (extra: Record<string, unknown> = {}, rest: Record<string, unknown> = {}) => config({ channels: { x: { type: "x", ...extra } }, ...rest });
 
 test("posts text to X with the token named in the config", async () => {
-  const cfg = xConfig({ tokenEnv: "LABS_X_TOKEN", handle: "@nsisonglabs" });
+  const cfg = xConfig({ tokenEnv: "BRAND_X_TOKEN", handle: "@examplebrand" });
   const ledger = new Ledger(cfg.stateDir);
   const x = fakeX();
-  const out = await publishDue(cfg, [post(cfg, FRONT, "Hello X.")], ledger, opts(x.f, { LABS_X_TOKEN: "labs" }));
+  const out = await publishDue(cfg, [post(cfg, FRONT, "Hello X.")], ledger, opts(x.f, { BRAND_X_TOKEN: "brand" }));
   assert.deepEqual(out.map((o) => o.result), ["published"]);
-  assert.deepEqual(x.calls, [{ url: "https://api.x.com/2/tweets", auth: "Bearer labs", body: JSON.stringify({ text: "Hello X." }) }]);
+  assert.deepEqual(x.calls, [{ url: "https://api.x.com/2/tweets", auth: "Bearer brand", body: JSON.stringify({ text: "Hello X." }) }]);
   const entry = ledger.get("p1", "x");
   assert.equal(entry?.remoteId, "123");
-  assert.equal(entry?.url, "https://x.com/nsisonglabs/status/123");
+  assert.equal(entry?.url, "https://x.com/examplebrand/status/123");
 });
 
 test("without a handle the link still points at the post", async () => {
@@ -237,8 +237,8 @@ test("counts characters the way X does", () => {
   assert.equal(xLength("a – b — “c”"), 11);
   assert.equal(xLength("…"), 2);
   assert.equal(xLength(`see https://example.com/${"x".repeat(200)} now`), 4 + 23 + 4);
-  assert.equal(xLength("nsisong.com"), 23);
-  assert.equal(xLength("nsisong.com/a and nsisong.com."), 23 + 5 + 23 + 1);
+  assert.equal(xLength("example.com"), 23);
+  assert.equal(xLength("example.com/a and example.com."), 23 + 5 + 23 + 1);
   assert.equal(xLength("Node.js"), 7);
   assert.equal(xLength("me@example.com"), 14);
   // Not a real domain, so X counts every character.
@@ -314,8 +314,8 @@ test("doctor checks the X account without posting", async () => {
     return checks.find((c) => c.area === "x");
   };
   const me = (username: string, subscription_type = "None") => Response.json({ data: { id: "1", username, subscription_type } });
-  assert.match((await run({ handle: "NsisongLabs" }, me("nsisonglabs")))!.message, /signed in to X as @nsisonglabs/);
-  assert.equal((await run({ handle: "other" }, me("nsisonglabs")))!.level, "error");
+  assert.match((await run({ handle: "ExampleBrand" }, me("examplebrand")))!.message, /signed in to X as @examplebrand/);
+  assert.equal((await run({ handle: "other" }, me("examplebrand")))!.level, "error");
   assert.match((await run({ longPosts: true }, me("a")))!.message, /no X Premium/);
   assert.equal((await run({ longPosts: true }, me("a", "Premium")))!.level, "ok");
   assert.match((await run({}, new Response("", { status: 401 })))!.message, /rejected the access token/);

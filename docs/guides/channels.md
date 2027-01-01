@@ -88,7 +88,7 @@ rather than risk a duplicate.
 ```yaml
 x:
   type: x
-  handle: nsisonglabs            # used for links; doctor checks the token belongs to it
+  handle: examplebrand           # used for links; doctor checks the token belongs to it
   refreshTokenEnv: X_REFRESH_TOKEN
   # clientIdEnv: X_CLIENT_ID
   # clientSecretEnv: X_CLIENT_SECRET

@@ -381,7 +381,7 @@ function normalizeChannel(name: string, input: unknown): ChannelConfig {
       };
     case "x": {
       const handle = optionalString(raw.handle, `channels.${name}.handle`)?.replace(/^@/, "");
-      if (handle !== undefined && !/^[A-Za-z0-9_]{1,15}$/.test(handle)) throw new ConfigError(`channels.${name}.handle must be an X handle such as nsisonglabs`);
+      if (handle !== undefined && !/^[A-Za-z0-9_]{1,15}$/.test(handle)) throw new ConfigError(`channels.${name}.handle must be an X handle such as examplebrand`);
       return {
         ...common,
         type: "x",
