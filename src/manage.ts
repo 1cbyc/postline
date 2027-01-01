@@ -352,7 +352,7 @@ export class Manager {
       if (error instanceof LockedError) {
         throw error.busy
           ? new ManageError("busy", "Postline is publishing right now, so nothing was changed. Try again in a minute.")
-          : new ManageError("locked", "Another machine holds this project's publish lock, so nothing was changed. Trying again won't help: if that machine is no longer publishing, someone must delete .postline/publish.lock in the project on the server.");
+          : new ManageError("locked", "This project's publish lock is held by another machine or was left behind, so nothing was changed. Trying again won't help: if nothing is publishing, someone must delete publish.lock from the project's state folder (.postline by default) on the server.");
       }
       throw error;
     }

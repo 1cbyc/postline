@@ -91,6 +91,7 @@ export class AccessStore {
   }
 
   revoke(id: string): boolean {
+    if (!this.keys().some((k) => k.id === id)) return false;
     let found = false;
     this.change((keys) => {
       found = keys.some((k) => k.id === id);
