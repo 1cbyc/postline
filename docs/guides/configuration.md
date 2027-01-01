@@ -29,7 +29,7 @@ brand:
     detected: warn
     blocked: bad
 
-timezone: UTC                # IANA name. All `at:` values are in this zone.
+timezone: UTC                # IANA name. `at:` values are in this zone unless they carry an offset.
 
 schedule:
   weekStartsOn: mon          # what "a week" means for plan/status/brief

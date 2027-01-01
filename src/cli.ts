@@ -4,20 +4,20 @@ import { spawn } from "node:child_process";
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig, ConfigError, type Config } from "./config.js";
-import { loadPosts, displayPath, type Post } from "./content.js";
+import { loadPosts, displayPath } from "./content.js";
 import { lint } from "./lint.js";
 import { planWeek, slotsForWeek, weekStart, nextWeekStart } from "./calendar.js";
 import { Ledger } from "./ledger.js";
 import { Renderer } from "./render/png.js";
-import { publishDue } from "./publish.js";
+import { isProblem, markDelivery, retryDelivery, runPublish } from "./actions.js";
 import { brief } from "./brief.js";
 import { attention, commandsFor } from "./attention.js";
 import { localDate } from "./time.js";
 import { runDaemon } from "./daemon.js";
 import { Library } from "./library.js";
-import { LockedError, withStateLock } from "./lock.js";
+import { LockedError } from "./lock.js";
 import { doctorAlerts, runDoctor, type Check } from "./doctor.js";
-import { sendAlerts, type Alert } from "./notify.js";
+import { sendAlerts } from "./notify.js";
 import { startPreview } from "./preview.js";
 import { buildReport, gitChanges, keepImage, RESTYLE_LIMIT, selectChanges, type ChangeSet, type RenderedImage } from "./pr-report.js";
 import { BUILT_IN_LAYOUTS } from "./design.js";
@@ -69,6 +69,8 @@ Commands
                            --notify sends errors to your notify: destination
   attention [--json]       list posts that failed, are stuck, were missed or are
                            blocked, with what to do about each one
+  mcp                      let Claude work with this project: an MCP server over
+                           stdin and stdout (see docs/guides/mcp.md)
   retry <id> <channel>     clear a stuck, uncertain or failed entry so it sends again
   mark <id> <channel> <published|skipped> [--url URL]
                            record the outcome yourself (e.g. an uncertain post that did go out)
@@ -143,7 +145,6 @@ const dim = paint(2);
 
 async function publishCommand(cwd: string, configFile: string | undefined, args: Args): Promise<number> {
   const cfg = loadConfig(cwd, configFile);
-  const posts = loadPosts(cfg);
   const nowFlag = str(args, "now");
   const now = nowFlag ? new Date(nowFlag) : new Date();
   if (Number.isNaN(now.getTime())) throw new ConfigError(`--now "${nowFlag}" is not a date`);
@@ -154,46 +155,22 @@ async function publishCommand(cwd: string, configFile: string | undefined, args:
   if (dryRun && (prepareOnly || resumePrepared)) {
     throw new ConfigError("--dry-run cannot be combined with --prepare-only or --resume-prepared");
   }
-  // A dry run only reads the ledger, so it may run beside a daemon.
-  return dryRun ? publishLocked(cfg, posts, args, now) : withStateLock(cfg.stateDir, () => publishLocked(cfg, posts, args, now));
-}
-
-async function publishLocked(cfg: Config, posts: Post[], args: Args, now: Date): Promise<number> {
-  const prepareOnly = Boolean(args.flags["prepare-only"]);
-  const resumePrepared = Boolean(args.flags["resume-prepared"]);
-  // Read the ledger only once we hold the lock, so it reflects the last run.
-  const ledger = new Ledger(cfg.stateDir);
-  let renderer: Renderer | undefined;
   const only = str(args, "only");
-  const library = libraryFor(cfg, args);
-  try {
-    const outcomes = await publishDue(cfg, posts, ledger, {
-      now,
-      dryRun: Boolean(args.flags["dry-run"]),
-      catchUp: Boolean(args.flags["catch-up"]),
-      prepareOnly,
-      resumePrepared,
-      ...(only === undefined ? {} : { only }),
-      deps: { env: process.env, fetch: globalThis.fetch, root: cfg.root, requestTimeoutMs: cfg.publish.requestTimeoutMs },
-      renderer: () => (renderer ??= new Renderer(cfg, { ...(library ? { library } : {}), warn: (m) => console.error(yellow(m)) })),
-      ...(library ? { library } : {}),
-      log: (line) => console.log(line),
-    });
-    if (outcomes.length === 0) console.log(`nothing due at ${now.toISOString()} (${localDate(now, cfg.timezone)} ${cfg.timezone})`);
-    if (!args.flags["dry-run"] && !prepareOnly) {
-      const alerts: Alert[] = [];
-      for (const o of outcomes) {
-        if (o.result !== "failed" && o.result !== "uncertain" && o.result !== "blocked") continue;
-        // Keyed on the problem, not the attempt, so a failure that repeats every
-        // run (a card that won't render) is reported once a day.
-        alerts.push({ event: o.result, message: `${o.post} -> ${o.channel}: ${o.detail ?? o.result}`, key: `${o.result}:${o.post}:${o.channel}:${o.detail ?? ""}` });
-      }
-      await sendAlerts(cfg, alerts, notifyDeps(cfg, now));
-    }
-    return outcomes.some((outcome) => outcome.result === "failed" || outcome.result === "uncertain" || outcome.result === "blocked") ? 1 : 0;
-  } finally {
-    await renderer?.close();
-  }
+  const outcomes = await runPublish(cfg, {
+    now,
+    dryRun,
+    catchUp: Boolean(args.flags["catch-up"]),
+    prepareOnly,
+    resumePrepared,
+    ...(only === undefined ? {} : { only }),
+    library: !args.flags["no-library"],
+    env: process.env,
+    fetch: globalThis.fetch,
+    log: (line) => console.log(line),
+    warn: (line) => console.error(yellow(line)),
+  });
+  if (outcomes.length === 0) console.log(`nothing due at ${now.toISOString()} (${localDate(now, cfg.timezone)} ${cfg.timezone})`);
+  return outcomes.some(isProblem) ? 1 : 0;
 }
 
 function notifyDeps(cfg: Config, now: Date) {
@@ -350,6 +327,14 @@ async function main(argv: string[]): Promise<number> {
 
   if (cmd === "publish") return publishCommand(cwd, str(args, "config"), args);
   if (cmd === "doctor") return doctorCommand(cwd, str(args, "config"), args);
+
+  if (cmd === "mcp") {
+    // Loaded only here, so the publishing job never runs the MCP libraries.
+    const { serveProject } = await import("./mcp/stdio.js");
+    const configFile = str(args, "config");
+    await serveProject({ cwd, ...(configFile ? { configFile } : {}), version: packageVersion() });
+    return 0;
+  }
 
   if (cmd === "pr-report") {
     const cfg = loadConfig(cwd, str(args, "config"));
@@ -578,21 +563,17 @@ async function main(argv: string[]): Promise<number> {
         console.error("usage: postline retry <id> <channel>");
         return 1;
       }
-      return withStateLock(cfg.stateDir, async () => {
-        const ledger = new Ledger(cfg.stateDir);
-        const result = ledger.retry(id, channel);
-        if (result === "published") {
-          console.error(`${id} on ${channel} is already published; sending it again would post it twice`);
-          return 1;
-        }
-        if (result === "missing") {
-          console.error(`no ledger entry for ${id} on ${channel}`);
-          return 1;
-        }
-        ledger.save();
-        console.log(`${id} on ${channel} will go out on the next publish run`);
-        return 0;
-      });
+      const before = await retryDelivery(cfg, id, channel);
+      if (!before) {
+        console.error(`no ledger entry for ${id} on ${channel}`);
+        return 1;
+      }
+      if (before.status === "published") {
+        console.error(`${id} on ${channel} is already published; sending it again would post it twice`);
+        return 1;
+      }
+      console.log(`${id} on ${channel} will go out on the next publish run`);
+      return 0;
     }
 
     case "mark": {
@@ -601,18 +582,9 @@ async function main(argv: string[]): Promise<number> {
         console.error("usage: postline mark <id> <channel> <published|skipped> [--url URL]");
         return 1;
       }
-      const url = str(args, "url");
-      return withStateLock(cfg.stateDir, async () => {
-        const ledger = new Ledger(cfg.stateDir);
-        ledger.set(id, channel, {
-          status,
-          ...(url === undefined ? {} : { url }),
-          ...(status === "skipped" ? { error: "marked by hand" } : {}),
-        });
-        ledger.save();
-        console.log(`marked ${id} on ${channel} as ${status}`);
-        return 0;
-      });
+      await markDelivery(cfg, id, channel, status, str(args, "url"));
+      console.log(`marked ${id} on ${channel} as ${status}`);
+      return 0;
     }
 
     default:
