@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { LOCK_WAIT_MS } from "./actions.js";
 import { MAX_BLOB } from "./adapters/bluesky.js";
@@ -86,7 +86,8 @@ export interface ScheduleInput {
   channel: string;
   text: string;
   when: Date;
-  image?: PostImage;
+  /** Called only when a new post is made, so a retry works after the upload has expired. */
+  image?: () => PostImage | undefined;
   force?: boolean;
   idempotencyKey?: string;
 }
@@ -197,14 +198,15 @@ export class Manager {
       const stamp = utc(when).replace(/[-:]/g, "").slice(0, 13);
       const id = `${stamp}-${input.channel.slice(0, 40)}-${randomBytes(4).toString("hex")}`;
       const file = join(this.cfg.postsDir, MCP_DIR, `${id}.md`);
-      const image = input.image ? this.placeImage(file, input.image) : undefined;
+      const upload = input.image?.();
+      const image = upload ? this.placeImage(file, upload) : undefined;
       const source = editPostSource("", {
         front: {
           at: utc(when),
           status: "ready",
           channels: [input.channel],
           ...(image ? { image: image.path } : {}),
-          ...(input.image?.alt ? { alt: input.image.alt } : {}),
+          ...(upload?.alt ? { alt: upload.alt } : {}),
           ...(input.force ? { sharedSlot: true } : {}),
           ...(input.idempotencyKey === undefined ? {} : { idempotencyKey: input.idempotencyKey }),
         },
@@ -212,7 +214,7 @@ export class Manager {
       });
       try {
         const candidate = parsePost(source, file, this.cfg);
-        this.assertSendable([...posts, candidate], candidate, input.image);
+        this.assertSendable([...posts, candidate], candidate);
         writeAtomic(file, source);
       } catch (error) {
         image?.undo();
@@ -264,7 +266,7 @@ export class Manager {
       });
       try {
         const candidate = parsePost(source, post.file, this.cfg);
-        this.assertSendable([...others, candidate], candidate, input.image ?? undefined);
+        this.assertSendable([...others, candidate], candidate);
         writeAtomic(post.file, source);
       } catch (error) {
         image?.undo();
@@ -393,13 +395,14 @@ export class Manager {
     }
   }
 
-  private assertSendable(posts: Post[], candidate: Post, image: PostImage | undefined): void {
+  private assertSendable(posts: Post[], candidate: Post): void {
     const problems = lint(this.cfg, posts)
       .filter((f) => f.post === candidate && f.severity === "error")
       .map((f) => f.message.replace(/ \(add variants\.[^)]*\)$/, ""));
+    const size = candidate.image && existsSync(candidate.image) ? statSync(candidate.image).size : 0;
     for (const channel of candidate.channels) {
-      if (image && this.cfg.channels[channel]?.type === "bluesky" && image.bytes.length > MAX_BLOB) {
-        problems.push(`${channel}: the image is ${Math.ceil(image.bytes.length / 1000)} KB and Bluesky allows ${MAX_BLOB / 1000} KB`);
+      if (size > MAX_BLOB && this.cfg.channels[channel]?.type === "bluesky") {
+        problems.push(`${channel}: the image is ${Math.ceil(size / 1000)} KB and Bluesky allows ${MAX_BLOB / 1000} KB`);
       }
     }
     if (problems.length > 0) throw new ManageError("rejected", `Postline's rules reject this post, so nothing was saved: ${problems.join("; ")}.`, { problems });

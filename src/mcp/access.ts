@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { isSafeFileStem } from "../path.js";
@@ -85,17 +85,18 @@ export class AccessStore {
       throw new AccessError("two projects would share an id; name them, e.g. acme=/srv/acme/social");
     }
     const key = PREFIX + randomBytes(32).toString("base64url");
-    const record: KeyRecord = { id: randomBytes(4).toString("hex"), user, hash: hashKey(key), projects, createdAt: new Date().toISOString() };
-    this.write([...this.keys(), record]);
+    const record: KeyRecord = { id: randomBytes(8).toString("hex"), user, hash: hashKey(key), projects, createdAt: new Date().toISOString() };
+    this.change((keys) => [...keys, record]);
     return { key, record };
   }
 
   revoke(id: string): boolean {
-    const keys = this.keys();
-    const left = keys.filter((k) => k.id !== id);
-    if (left.length === keys.length) return false;
-    this.write(left);
-    return true;
+    let found = false;
+    this.change((keys) => {
+      found = keys.some((k) => k.id === id);
+      return keys.filter((k) => k.id !== id);
+    });
+    return found;
   }
 
   authenticate(header: string | undefined): Principal | undefined {
@@ -109,12 +110,23 @@ export class AccessStore {
     return match && { user: match.user, keyId: match.id, projects: match.projects };
   }
 
-  private write(keys: KeyRecord[]): void {
+  /** One change at a time, so a key being created can't bring back one being revoked. */
+  private change(edit: (keys: KeyRecord[]) => KeyRecord[]): void {
     mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
     const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, JSON.stringify({ version: 1, keys }, null, 2) + "\n", { mode: 0o600 });
-    chmodSync(tmp, 0o600);
-    renameSync(tmp, this.file);
+    try {
+      writeFileSync(tmp, "", { mode: 0o600, flag: "wx" });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      throw new AccessError(`another command is changing the keys; try again. If none is running, delete ${tmp}`);
+    }
+    try {
+      writeFileSync(tmp, JSON.stringify({ version: 1, keys: edit(this.keys()) }, null, 2) + "\n");
+      renameSync(tmp, this.file);
+    } catch (error) {
+      rmSync(tmp, { force: true });
+      throw error;
+    }
   }
 }
 

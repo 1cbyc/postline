@@ -265,12 +265,11 @@ export function buildServer(principal: Principal, deps: ToolDeps): McpServer {
     (args) =>
       run("schedule_post", async () => {
         const { project, channel, manager } = work.account(args.account_id);
-        const picture = image(args.media_ids ?? []);
         const { view, created } = await manager.schedule({
           channel,
           text: args.text,
           when: instant(args.scheduled_at, "scheduled_at"),
-          ...(picture ? { image: picture } : {}),
+          image: () => image(args.media_ids ?? []),
           ...(args.force ? { force: true } : {}),
           ...(args.idempotency_key === undefined ? {} : { idempotencyKey: args.idempotency_key }),
         });

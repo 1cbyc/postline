@@ -1,6 +1,6 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
@@ -12,7 +12,7 @@ import { withStateLock } from "../src/lock.js";
 import { AccessStore } from "../src/mcp/access.js";
 import { checkUrl, fetchPublic, isPublicAddress } from "../src/mcp/fetch-url.js";
 import { startMcpHttp } from "../src/mcp/http.js";
-import { inspectImage, MediaError } from "../src/mcp/media.js";
+import { inspectImage, MediaError, MediaStore } from "../src/mcp/media.js";
 import { publishDue } from "../src/publish.js";
 import { tmp } from "./helpers.js";
 
@@ -367,8 +367,43 @@ test("uploads expire after 30 days", async (t) => {
   const first = (await call("upload_media", args)).json.media_id;
   const old = new Date(NOW.getTime() - 31 * 86_400_000);
   utimesSync(join(root, "..", "media", "alex", `${first}.bin`), old, old);
+  const use = () => call("schedule_post", { account_id: "acme/linkedin", text: "Hi", scheduled_at: SLOT, media_ids: [first] });
+  assert.match((await use()).text, /expired/);
   await call("upload_media", { ...args, alt_text: "new" });
-  assert.match((await call("schedule_post", { account_id: "acme/linkedin", text: "Hi", scheduled_at: SLOT, media_ids: [first] })).text, /expired/);
+  assert.match((await use()).text, /expired/);
+});
+
+test("a retried schedule_post works after its upload is gone", async (t) => {
+  const { root, call, schedule } = await setup(t);
+  const { json: media } = await call("upload_media", { filename: "a.png", mime_type: "image/png", data_base64: PNG.toString("base64") });
+  const args = { media_ids: [media.media_id], idempotency_key: "launch" };
+  const first = await schedule(args);
+  rmSync(join(root, "..", "media", "alex", `${media.media_id}.bin`));
+  assert.equal((await schedule(args)).post_id, first.post_id);
+});
+
+test("uploading the same image again works when the store is full", () => {
+  const store = new MediaStore(tmp(), () => NOW, PNG.length);
+  const first = store.save("alex", PNG, "image/png");
+  assert.equal(store.save("alex", PNG, "image/png").id, first.id);
+  assert.throws(() => store.save("alex", PNG, "image/png", "other"), MediaError);
+});
+
+test("editing the text of a Bluesky post checks the image it already has", async (t) => {
+  const { root, call } = await setup(t);
+  mkdirSync(join(root, "posts"), { recursive: true });
+  writeFileSync(join(root, "posts", "big.png"), Buffer.alloc(2_000_001));
+  writeFileSync(join(root, "posts", "hand.md"), "---\nat: 2027-01-05T09:00:00Z\nstatus: ready\nchannels: [bluesky]\nimage: big.png\n---\nHello\n");
+  assert.match((await call("update_post", { post_id: "acme/hand", text: "New" })).text, /Bluesky allows/);
+  assert.match(readFileSync(join(root, "posts", "hand.md"), "utf8"), /Hello/);
+});
+
+test("two commands can't change the keys at once", async (t) => {
+  const { access, mine } = await setup(t);
+  writeFileSync(`${access.file}.tmp`, "");
+  assert.throws(() => access.revoke(mine.record.id), /another command/);
+  rmSync(`${access.file}.tmp`);
+  assert.ok(access.revoke(mine.record.id));
 });
 
 test("list_published reports URLs and failure reasons, newest first, and pages", async (t) => {

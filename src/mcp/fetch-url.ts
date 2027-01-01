@@ -22,7 +22,7 @@ for (const [net, bits] of [
 const publicV6 = new BlockList();
 publicV6.addSubnet("2000::", 3, "ipv6");
 const reservedV6 = new BlockList();
-for (const [net, bits] of [["2001::", 23], ["2001:db8::", 32], ["2002::", 16], ["3fff::", 20]] as const) reservedV6.addSubnet(net, bits, "ipv6");
+for (const [net, bits] of [["2001::", 23], ["2001:db8::", 32], ["2002::", 16], ["3ffe::", 16], ["3fff::", 20]] as const) reservedV6.addSubnet(net, bits, "ipv6");
 
 export function isPublicAddress(address: string): boolean {
   switch (isIP(address)) {

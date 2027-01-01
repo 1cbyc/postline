@@ -60,6 +60,7 @@ export class MediaStore {
   constructor(
     private readonly dir: string,
     private readonly clock: () => Date = () => new Date(),
+    private readonly maxStored = MAX_STORED_BYTES,
   ) {}
 
   save(user: string, bytes: Buffer, mimeType: string, alt?: string): StoredMedia {
@@ -73,9 +74,9 @@ export class MediaStore {
     }
     const folder = this.folder(user);
     mkdirSync(folder, { recursive: true, mode: 0o700 });
-    if (this.sweep(folder) + bytes.length > MAX_STORED_BYTES) throw new MediaError("Too many uploaded images are waiting to be used. Older ones expire after 30 days.");
     // The alt text is part of the identity: the same picture can carry two descriptions.
     const id = `m_${createHash("sha256").update(bytes).update("\0").update(alt ?? "").digest("hex").slice(0, 32)}`;
+    if (this.sweep(folder, id) + bytes.length > this.maxStored) throw new MediaError("Too many uploaded images are waiting to be used. Older ones expire after 30 days.");
     const now = this.clock();
     this.write(join(folder, `${id}.json`), JSON.stringify({ mime: info.mime, ...(alt ? { alt } : {}), savedAt: now.toISOString() }));
     this.write(join(folder, `${id}.bin`), bytes);
@@ -84,7 +85,7 @@ export class MediaStore {
 
   get(user: string, id: string): PostImage {
     const file = join(this.folder(user), `${id}.bin`);
-    if (!MEDIA_ID.test(id) || !existsSync(file)) throw new MediaError(`There is no uploaded image ${id}. It may have expired; upload it again with upload_media.`);
+    if (!MEDIA_ID.test(id) || !existsSync(file) || this.expired(file)) throw new MediaError(`There is no uploaded image ${id}. It may have expired; upload it again with upload_media.`);
     const meta = JSON.parse(readFileSync(file.replace(/\.bin$/, ".json"), "utf8")) as { mime: PostImage["mime"]; alt?: string };
     return { id, mime: meta.mime, bytes: readFileSync(file), ...(meta.alt ? { alt: meta.alt } : {}) };
   }
@@ -99,17 +100,20 @@ export class MediaStore {
     renameSync(`${file}.tmp`, file);
   }
 
-  /** Drop expired uploads; returns the bytes still held. */
-  private sweep(folder: string): number {
+  private expired(file: string): boolean {
+    return this.clock().getTime() - statSync(file).mtimeMs > MEDIA_TTL_MS;
+  }
+
+  /** Drop expired uploads; returns the bytes held by uploads other than `id`. */
+  private sweep(folder: string, id: string): number {
     let held = 0;
     for (const name of readdirSync(folder)) {
       if (!name.endsWith(".bin")) continue;
       const file = join(folder, name);
-      const stat = statSync(file);
-      if (this.clock().getTime() - stat.mtimeMs > MEDIA_TTL_MS) {
+      if (this.expired(file)) {
         rmSync(file, { force: true });
         rmSync(file.replace(/\.bin$/, ".json"), { force: true });
-      } else held += stat.size;
+      } else if (name !== `${id}.bin`) held += statSync(file).size;
     }
     return held;
   }

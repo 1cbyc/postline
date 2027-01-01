@@ -4,7 +4,8 @@
 works on the same post files, rules and ledger as the command line. It only manages
 the schedule: `postline daemon` still does the sending, so run both on the same machine.
 
-**Connector URL:** `https://postline.nsisong.com/mcp`, or your own host's `/mcp`.
+**Connector URL:** your own host's `/mcp`. `https://postline.nsisong.com/mcp` answers 503
+until its `MCP_ORIGIN` is set (see below).
 
 ## Set up the server
 
@@ -56,12 +57,13 @@ claude mcp add --transport http postline https://postline.nsisong.com/mcp \
 ## How it behaves
 
 - **Times** need an offset (`2027-01-05T09:00:00-05:00` or `...Z`). They are stored in
-  UTC, to the minute, and returned both in UTC and in the project's time zone.
+  UTC, to the minute. A post's scheduled time is also shown in the project's time zone.
 - **One image per post**, PNG or JPEG, up to 5 MB (1 MB on Bluesky).
 - **Your rules apply.** Length limits and the config's `rules` are checked before
   anything is saved. If `requireImage` is on, a post needs an image.
 - **Errors** end with a code: `slot_taken`, `rejected`, `in_past`, `already_sent`,
-  `needs_review`, `needs_new_time`, `cancelled`, `not_found`, `busy`, `invalid_input`.
+  `needs_review`, `needs_new_time`, `cancelled`, `not_found`, `busy`, `nothing_to_change`,
+  `invalid_input`, `config` (the project's config needs fixing) or `internal`.
 - **Git:** new posts are files in `posts/mcp/`. Commit them when you want them in
   history. If GitHub Actions does your publishing, they only go out once pushed.
 
