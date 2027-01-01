@@ -42,6 +42,10 @@ export interface Rules {
   requireAlt: boolean;
   topicCooldownDays: number;
   bannedPhrases: string[];
+  /** Off makes a line that starts with "1 //" an error; numbered lists are written "1.". */
+  allowSlashLists: boolean;
+  /** Wording that dates a post ("tomorrow", "this week"). A warning, unless the post sets timely: true. */
+  stalePhrases: string[];
 }
 
 interface ChannelBase {
@@ -563,6 +567,8 @@ export function normalizeConfig(
       requireAlt: booleanValue(rulesRaw.requireAlt, "rules.requireAlt", false),
       topicCooldownDays: numberValue(rulesRaw.topicCooldownDays, "rules.topicCooldownDays", 14, { min: 0, max: 3650 }),
       bannedPhrases: stringArray(rulesRaw.bannedPhrases, "rules.bannedPhrases"),
+      allowSlashLists: booleanValue(rulesRaw.allowSlashLists, "rules.allowSlashLists", true),
+      stalePhrases: stringArray(rulesRaw.stalePhrases, "rules.stalePhrases"),
     },
     design,
     library: {

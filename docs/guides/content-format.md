@@ -10,6 +10,7 @@ at: 2026-10-27 09:00         # local time in the configured timezone
 status: ready                # ready (default) or draft
 channels: [linkedin]         # defaults to every configured channel
 topic: launch                # used by the repeat-topic check and the brief
+timely: true                 # optional; allows wording from rules.stalePhrases
 image: ../assets/photo.jpg   # PNG or JPEG inside the project root
 alt: Team photo at the offsite
 card: { ... }                # see below
@@ -30,6 +31,10 @@ on LinkedIn and Bluesky. Links can be full URLs or bare domains with a path
 or number and may contain only letters, numbers, dots, underscores and hyphens.
 Unknown `status` values are errors and are treated as drafts, never as ready posts.
 Rules such as hashtag and hook limits apply to the final per-channel variant.
+
+`rules.stalePhrases` lists wording that dates a post, such as "tomorrow" or "happy
+new year". A post or card that uses one gets a warning, because it will read wrong
+when the post is reused. Set `timely: true` on a post that is meant for its date.
 
 ## Cards
 
