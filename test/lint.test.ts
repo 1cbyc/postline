@@ -59,3 +59,37 @@ test("requires an image when configured", () => {
   const [f] = lint(cfg, [post(cfg, "at: 2026-10-27 09:00")]);
   assert.equal(f?.rule, "no-image");
 });
+
+test("rejects lists numbered with slashes when configured", () => {
+  const cfg = rules({ allowSlashLists: false });
+  const at = "at: 2026-10-27 09:00\nchannels: [linkedin]";
+  const found = (front: string, body: string) => lint(cfg, [post(cfg, front, body)]).filter((f) => f.rule === "slash-list");
+  const [f] = found(at, "Three checks.\n\n1 // Read\n2 // Write");
+  assert.equal(f?.severity, "error");
+  assert.match(f!.message, /"1 \/\/"; write numbered lists as "1\."/);
+  assert.equal(found(at, "Checks.\n  12// Read").length, 1);
+  assert.equal(found(`${at}\nvariants:\n  linkedin: |-\n    Hi.\n    3 // Variant`, "Fine.").length, 1);
+  assert.equal(found(`${at}\ncard:\n  headline: [Steps]\n  items: ["1 // Read"]`, "Fine.").length, 1);
+  assert.deepEqual(found(at, "Checks.\n1. Read\n2. Use a // b\nhttps://test.example/1\n\n3\n// not a list"), []);
+  const relaxed = config();
+  assert.deepEqual(lint(relaxed, [post(relaxed, at, "1 // Read")]), []);
+});
+
+test("warns about wording that goes stale unless the post is timely", () => {
+  const cfg = rules({ stalePhrases: ["today", "this week", "season's greetings"] });
+  const at = "at: 2026-10-27 09:00\nchannels: [linkedin]";
+  const found = (front: string, body: string) => lint(cfg, [post(cfg, front, body)]).filter((f) => f.rule === "stale-wording");
+  const [f] = found(at, "Today we ship.\nMore this\nweek.");
+  assert.equal(f?.severity, "warn");
+  assert.match(f!.message, /^"today", "this week" will read wrong/);
+  assert.equal(found(at, "Season\u2019s greetings.").length, 1);
+  assert.equal(found(`${at}\ncard:\n  headline: [Out today]`, "Fine.").length, 1);
+  assert.deepEqual(found(`${at}\ntimely: true`, "Today we ship."), []);
+  assert.deepEqual(found(at, "USAToday wrote this weekend: test.example/today/x"), []);
+});
+
+test("timely must be a boolean", () => {
+  const cfg = config();
+  const got = lint(cfg, [post(cfg, "at: 2026-10-27 09:00\nchannels: [linkedin]\ntimely: soon")]);
+  assert.deepEqual(got.map((f) => f.message), ["timely must be true or false"]);
+});

@@ -51,9 +51,39 @@ LinkedIn tokens can't be inspected, so tell postline when yours expires:
 channels:
   linkedin:
     type: linkedin
-    organization: "111614509"
+    organization: "123456"
     tokenExpires: 2026-12-31
 ```
+
+## postline attention
+
+`postline attention` lists every post that failed, is stuck or won't go out as
+planned, with the platform's own error and what to do about it. Posts that need
+you come first. `--json` prints the same list for scripts.
+
+| Kind | What it means |
+| --- | --- |
+| uncertain, interrupted | It may have gone out. Held until you check the channel, then `postline mark` or `postline retry` |
+| failed | Retries have stopped: the platform rejected it, or it used up its attempts. It was not posted, unless the summary says it may have been; then check the channel first |
+| retrying | Not posted yet. The worker will try again; nothing to do |
+| blocked | Lint errors keep it from being sent |
+| missed | The worker saw it more than `publish.lateMinutes` after its time and skipped it |
+| overdue | Its time passed 30 minutes ago and no worker has picked it up. The daemon is probably not running |
+
+`postline retry` sends the post on the next run, even if its time was hours ago. It
+refuses a post that is already recorded as published.
+
+## Retries
+
+By default a post gets three attempts: a failed send is tried again after 5 minutes,
+then after 10. `publish.maxAttempts` sets the number of attempts, and each further
+wait doubles, up to 6 hours. Change the first wait with `publish.retryMinutes`. If the
+platform says when to come back, postline waits at least that long. Times are
+rounded up to the next run of your daemon or scheduler.
+
+When LinkedIn gives an answer that won't change, such as a rejected text or a
+missing permission, the post is marked failed at once. A send with an unclear
+result is never retried on a guess.
 
 ## Alerts
 
@@ -80,7 +110,7 @@ export POSTLINE_NOTIFY_URL=https://hooks.slack.com/services/...
 
 Events:
 
-- **failed**: a send failed and will be retried.
+- **failed**: a send failed. It is retried until `publish.maxAttempts`, unless the platform rejected it for good.
 - **uncertain**: a send ended without a clear answer and may have gone out. Check the network, then `postline mark` or `postline retry`.
 - **blocked**: a post is due but won't be sent (lint errors, a stuck entry, out of attempts).
 - **doctor**: errors and warnings found by `postline doctor --notify` and by the

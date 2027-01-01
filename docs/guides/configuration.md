@@ -50,6 +50,7 @@ card:
 publish:
   lateMinutes: 180           # skip posts this far past their slot
   maxAttempts: 3             # stop retrying a failing channel after this
+  retryMinutes: 5            # wait after the first failure; doubles each time
   requestTimeoutMs: 30000    # bound every external API request
 
 design:                      # optional; see design-systems.md
@@ -78,6 +79,8 @@ rules:
   requireAlt: false          # missing alt text on an image post is an error, not a warning
   topicCooldownDays: 14      # warn when a topic repeats inside this window
   bannedPhrases: []
+  allowSlashLists: true      # false makes a line starting "1 //" an error; write "1."
+  stalePhrases: []           # e.g. [today, this week]; warns unless the post sets timely: true
 ```
 
 ## Design tokens in brand settings

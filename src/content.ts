@@ -39,6 +39,8 @@ export interface Post {
   /** True only when the file says status: draft (an unknown status also becomes a draft, as an error). */
   declaredDraft: boolean;
   topic?: string;
+  /** The post is meant for its date, so wording like "tomorrow" is fine. */
+  timely?: boolean;
   body: string;
   variants: Record<string, string>;
   card?: CardSpec;
@@ -228,6 +230,7 @@ export function parsePost(src: string, file: string, cfg: Config): Post {
   const topic = optionalString(data.topic, "topic", problems);
   const imageValue = optionalString(data.image, "image", problems);
   const alt = optionalString(data.alt, "alt", problems);
+  if (data.timely != null && typeof data.timely !== "boolean") problems.push("timely must be true or false");
   const card = parseCard(data.card, problems, Object.keys(cfg.design.layouts));
   return {
     id,
@@ -238,6 +241,7 @@ export function parsePost(src: string, file: string, cfg: Config): Post {
     status,
     declaredDraft: data.status === "draft",
     ...(topic === undefined ? {} : { topic }),
+    ...(data.timely === true ? { timely: true } : {}),
     body: body.trim(),
     variants: parseVariants(data.variants, problems),
     ...(card === undefined ? {} : { card }),
@@ -262,6 +266,23 @@ function walk(dir: string): string[] {
 
 export function loadPosts(cfg: Config): Post[] {
   return walk(cfg.postsDir).map((file) => parsePost(readFileSync(file, "utf8"), file, cfg));
+}
+
+/** Every piece of text a card can show, one entry per field. */
+export function cardText(card: CardSpec): string[] {
+  const strings = (value: CardData | undefined): string[] => {
+    if (typeof value === "string") return [value];
+    if (Array.isArray(value)) return value.flatMap(strings);
+    return typeof value === "object" ? Object.values(value).flatMap(strings) : [];
+  };
+  return [
+    card.eyebrow,
+    ...card.headline,
+    card.subline,
+    ...card.items.flatMap((item) => [item.title, item.note, item.label, item.chip]),
+    card.footer,
+    ...strings(card.data),
+  ].filter((text): text is string => text !== undefined);
 }
 
 export function textFor(post: Post, channel: string): string {

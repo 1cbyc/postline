@@ -172,7 +172,8 @@ layout and brand adjustments easier to inspect in a browser before publishing.
 | `postline daemon [--every MINUTES]` | Publish continuously on an always-on machine, without GitHub Actions; runs doctor daily |
 | `postline doctor [--offline] [--notify]` | Check tokens, LinkedIn token expiry, Chromium, the ledger and alerts before a post fails |
 | `postline pr-report --base REF` | Markdown report of the posts a pull request changes; used by the GitHub Action |
-| `postline retry <id> <channel>` | Clear a failed, uncertain or stuck entry so it sends again |
+| `postline attention [--json]` | List posts that failed, are stuck, were missed or are blocked, and what to do |
+| `postline retry <id> <channel>` | Send a failed, uncertain, stuck or missed post on the next run |
 | `postline mark <id> <channel> <published\|skipped>` | Record an outcome by hand |
 
 ## Channels

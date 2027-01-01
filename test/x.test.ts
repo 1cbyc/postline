@@ -106,6 +106,7 @@ test("an image over 5 MB is refused before anything is sent", async () => {
   const out = await publishDue(cfg, [withImage(cfg, Buffer.alloc(5 * 1024 * 1024 + 1))], new Ledger(cfg.stateDir), opts(x.f));
   assert.equal(out[0]!.result, "failed");
   assert.match(out[0]!.detail!, /X allows 5 MB/);
+  assert.equal(new Ledger(cfg.stateDir).get("p1", "x")?.permanent, true);
   assert.equal(x.calls.length, 0);
 });
 
@@ -121,6 +122,7 @@ for (const path of ["/media/upload", "/media/metadata"]) {
 
 const unclear: [string, Reply][] = [
   ["a 5xx", () => new Response("bad gateway", { status: 502 })],
+  ["a 408", () => new Response("", { status: 408 })],
   ["a dropped connection", () => Promise.reject(new TypeError("fetch failed"))],
   ["a timeout", (_c, init) => new Promise((_ok, fail) => init?.signal?.addEventListener("abort", () => fail(new Error("aborted"))))],
   ["a 201 without an id", () => Response.json({ data: {} }, { status: 201 })],
@@ -144,7 +146,21 @@ test("a 4xx on X's create call is a clear failure with X's reason", async () => 
   const x = fakeX(() => Response.json({ title: "Payment Required", detail: "no credits left" }, { status: 402 }));
   const out = await publishDue(cfg, [post(cfg, FRONT)], new Ledger(cfg.stateDir), opts(x.f));
   assert.deepEqual(out.map((o) => o.result), ["failed"]);
-  assert.match(out[0]!.detail!, /HTTP 402 .*no credits left/);
+  assert.match(out[0]!.detail!, /HTTP 402 no credits left/);
+  const again = await publishDue(cfg, [post(cfg, FRONT)], new Ledger(cfg.stateDir), opts(x.f, undefined, "2026-10-27T14:20:00Z"));
+  assert.deepEqual(again.map((o) => o.result), ["blocked"]);
+  assert.equal(new Ledger(cfg.stateDir).get("p1", "x")?.permanent, true);
+  assert.equal(x.calls.length, 1);
+});
+
+test("a rate limit from X is not final and waits as long as X asks", async () => {
+  const cfg = xConfig();
+  const x = fakeX(() => new Response("", { status: 429, headers: { "retry-after": "3600" } }));
+  await publishDue(cfg, [post(cfg, FRONT)], new Ledger(cfg.stateDir), opts(x.f));
+  const entry = new Ledger(cfg.stateDir).get("p1", "x");
+  assert.equal(entry?.status, "failed");
+  assert.equal(entry?.permanent, undefined);
+  assert.ok(Date.parse(entry!.nextAttemptAt!) > Date.now() + 3_500_000);
 });
 
 const refreshEnv = (dir: string, extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => ({ X_REFRESH: "r0", X_CLIENT_ID: "cid", POSTLINE_TOKENS_DIR: dir, ...extra });
