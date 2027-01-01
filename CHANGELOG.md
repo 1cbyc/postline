@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+Publishing you can trust when nobody is watching.
+
+- `postline attention` lists posts that failed, are stuck, were missed or are blocked, with the platform's error and the next step (`--json` for scripts)
+- Failed sends wait before the next attempt: 5 minutes, doubling (`publish.retryMinutes`), or as long as the platform asks. An answer from LinkedIn that won't change is marked failed at once
+- LinkedIn posts with an image wait until LinkedIn has processed it; if it can't, nothing is posted
+- Platform errors show the platform's own sentence when its JSON has one, instead of the raw JSON
+- `postline doctor` checks that the LinkedIn token's owner has a role on the page that may post
+- `postline retry` now works on a post whose slot was hours ago (it used to be skipped as late), refuses a published post, and says so when there is no such entry
+- An HTTP 408 on the request that creates a post counts as uncertain
 - `rules.allowSlashLists: false` makes a line numbered `1 //` a lint error, in post text, variants and cards. Numbered lists are written `1.`
 - `rules.stalePhrases` lists wording that dates a post ("tomorrow", "this week"). Lint warns when a post or its card uses one, unless the post sets `timely: true`
 

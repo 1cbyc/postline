@@ -39,6 +39,21 @@ exclusive `publish.lock` in the state directory and read the ledger only after
 taking it. A lock left by a dead process on the same host is taken over. The ledger
 file and its directory are fsynced before and after the atomic rename.
 
+### Retries of clear failures
+
+A clear failure waits before the next attempt (`publish.retryMinutes`, doubling), or
+until the time the network gave in `Retry-After`. LinkedIn answers that a retry
+can't change (400, 401, 402, 403, 404, 413, 422) are recorded as `permanent` and go
+straight to a person. HTTP 408 on the create request counts as unclear.
+
+Where a retry is safe but the earlier send may have worked (Bluesky, Mastodon), the
+entry also carries `unclear`. Code that edits, moves or deletes a post must check
+`mayHaveGoneOut()` first: a Bluesky record key includes the scheduled time, so a
+rescheduled post would get a new key and could be posted twice.
+
+`postline retry` keeps the ledger entry and resets its attempts. Removing the entry
+would make a post reviewed hours later count as late, and it would be skipped.
+
 ## Consequences
 
 An unclear LinkedIn or webhook result now needs a person, where before it was retried

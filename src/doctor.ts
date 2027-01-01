@@ -1,11 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
-import { hostname } from "node:os";
 import { join, resolve } from "node:path";
 import type { ChannelConfig, Config, LinkedInChannelConfig } from "./config.js";
 import type { Post } from "./content.js";
 import { lint } from "./lint.js";
 import { blend, parseColor, ratio, type Rgb } from "./contrast.js";
 import { Ledger } from "./ledger.js";
+import { publishRunning as isPublishing } from "./lock.js";
 import { humanLabel } from "./time.js";
 import { notifyUrl, type Alert } from "./notify.js";
 import { fetchWithTimeout, type AdapterDeps, type FetchLike } from "./adapters/types.js";
@@ -77,7 +77,30 @@ function requiredEnv(ch: ChannelConfig): string[] {
   }
 }
 
-/** One harmless authenticated request per network. Nothing is posted. */
+const POSTING_ROLES = new Set(["ADMINISTRATOR", "CONTENT_ADMINISTRATOR", "CONTENT_ADMIN", "DIRECT_SPONSORED_CONTENT_POSTER"]);
+const ACL_PAGE = 100;
+
+/** Does the person who made the token have a role on the page that may post? */
+async function pageRoleCheck(name: string, ch: LinkedInChannelConfig, organization: string, deps: AdapterDeps): Promise<Check> {
+  const res = await fetchWithTimeout(deps, `${LINKEDIN_API}/organizationAcls?q=roleAssignee&state=APPROVED&count=${ACL_PAGE}`, {
+    headers: { Authorization: `Bearer ${deps.env[ch.tokenEnv]}`, "LinkedIn-Version": ch.version, "X-Restli-Protocol-Version": "2.0.0" },
+  }, `${name}: page role check`);
+  if (!res.ok) {
+    return { level: "info", area: name, message: `LinkedIn accepted the access token, but the role on page ${organization} could not be confirmed (HTTP ${res.status}; it needs r_organization_admin or rw_organization_admin)` };
+  }
+  const { elements = [] } = (await res.json()) as { elements?: Array<Record<string, unknown>> };
+  const urn = `urn:li:organization:${organization}`;
+  // The field has had different names across API versions.
+  const roles = elements
+    .filter((e) => [e.organization, e.organizationTarget, e.organizationalTarget].includes(urn))
+    .map((e) => String(e.role));
+  const posting = roles.find((role) => POSTING_ROLES.has(role));
+  if (posting) return { level: "ok", area: name, message: `LinkedIn accepted the access token, with role ${posting} on page ${organization}` };
+  if (elements.length >= ACL_PAGE) return { level: "warn", area: name, message: `no posting role on page ${organization} among the first ${ACL_PAGE} roles this token has; there may be more` };
+  return { level: "error", area: name, message: `the access token's owner has ${roles.length ? `only ${roles.join(", ")}` : "no role"} on page ${organization}, so LinkedIn will refuse posts there` };
+}
+
+/** A few harmless authenticated requests per network. Nothing is posted. */
 async function onlineCheck(name: string, ch: ChannelConfig, deps: AdapterDeps): Promise<Check> {
   const env = deps.env;
   try {
@@ -92,7 +115,7 @@ async function onlineCheck(name: string, ch: ChannelConfig, deps: AdapterDeps): 
         if (res.status === 401) return { level: "error", area: name, message: "LinkedIn rejected the access token (HTTP 401). It has expired or been revoked" };
         if (res.status === 426) return { level: "error", area: name, message: `LinkedIn no longer supports API version ${ch.version} (HTTP 426)` };
         if (!res.ok && res.status !== 403) return { level: "warn", area: name, message: `could not check the token: LinkedIn returned HTTP ${res.status}` };
-        return { level: "ok", area: name, message: "LinkedIn accepted the access token" };
+        return ch.organization ? await pageRoleCheck(name, ch, ch.organization, deps) : { level: "ok", area: name, message: "LinkedIn accepted the access token" };
       }
       case "bluesky": {
         const res = await fetchWithTimeout(deps, `${ch.service.replace(/\/$/, "")}/xrpc/com.atproto.server.createSession`, {
@@ -121,15 +144,6 @@ async function onlineCheck(name: string, ch: ChannelConfig, deps: AdapterDeps): 
     }
   } catch (error) {
     return { level: "warn", area: name, message: `could not reach the network: ${(error as Error).message}` };
-  }
-}
-
-function processAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
   }
 }
 
@@ -241,7 +255,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<Check[]> {
       lockReadable = false;
     }
   }
-  const publishRunning = Boolean(lockHolder && lockHolder.host === hostname() && typeof lockHolder.pid === "number" && processAlive(lockHolder.pid));
+  const publishRunning = isPublishing(cfg.stateDir);
 
   // Ledger.
   try {
@@ -257,9 +271,9 @@ export async function runDoctor(opts: DoctorOptions): Promise<Check[]> {
           area: "ledger",
           message: `${post} -> ${channel} may have gone out (${entry.status}); check ${channel}, then run postline mark or postline retry`,
         });
-      } else if (entry.status === "failed" && entry.attempts >= cfg.publish.maxAttempts) {
+      } else if (entry.status === "failed" && (entry.permanent || entry.attempts >= cfg.publish.maxAttempts)) {
         stuck++;
-        checks.push({ level: "error", area: "ledger", message: `${post} -> ${channel} gave up after ${entry.attempts} attempts: ${entry.error ?? "unknown error"}` });
+        checks.push({ level: "error", area: "ledger", message: `${post} -> ${channel} gave up after ${entry.attempts} attempt${entry.attempts === 1 ? "" : "s"}: ${entry.error ?? "unknown error"}` });
       }
     }
     if (!stuck) checks.push({ level: "ok", area: "ledger", message: `${ledger.all().length} entries, none stuck` });

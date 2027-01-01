@@ -112,7 +112,7 @@ test("an attempting entry is normal while a live publish run holds the lock", as
   const ledger = new Ledger(cfg.stateDir);
   ledger.set("now", "hook", { status: "attempting" });
   ledger.save();
-  writeFileSync(join(cfg.stateDir, "publish.lock"), JSON.stringify({ pid: process.pid, host: (await import("node:os")).hostname(), since: NOW.toISOString() }));
+  writeFileSync(join(cfg.stateDir, "publish.lock"), JSON.stringify({ pid: process.ppid, host: (await import("node:os")).hostname(), since: NOW.toISOString() }));
   const checks = await runDoctor({ cfg, posts: [], now: NOW, env: {}, version: "0.3.0" });
   assert.equal(find(checks, "ledger", /may have gone out/), undefined);
   assert.equal(find(checks, "lock", /in progress/)?.level, "info");

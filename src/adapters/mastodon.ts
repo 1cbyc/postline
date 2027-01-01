@@ -70,7 +70,9 @@ export function mastodon(name: string, cfg: MastodonChannelConfig, deps: Adapter
         // the deadline with its own clock.
         if (!(error instanceof DeliveryUncertainError)) throw error;
         const deadline = new Date((attemptStartedAt ?? sentAt).getTime() + MASTODON_RETRY_WINDOW_MS);
-        throw new PublishError(error.message.replace(/ \(it may have gone out\)$/, ""), error.status, error.body, deadline);
+        const unclear = new PublishError(error.message.replace(/ \(it may have gone out\)$/, ""), error.status, error.body, deadline);
+        unclear.unclear = true;
+        throw unclear;
       }
     },
   };
