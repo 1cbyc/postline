@@ -63,7 +63,8 @@ function linkedInChecks(name: string, ch: LinkedInChannelConfig, now: Date): Che
   return out;
 }
 
-function requiredEnv(ch: ChannelConfig): string[] {
+/** Environment variables a channel cannot publish without. */
+export function requiredEnv(ch: ChannelConfig): string[] {
   switch (ch.type) {
     case "linkedin":
       return [ch.tokenEnv];

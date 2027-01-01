@@ -69,6 +69,8 @@ Commands
                            --notify sends errors to your notify: destination
   attention [--json]       list posts that failed, are stuck, were missed or are
                            blocked, with what to do about each one
+  mcp                      let Claude work with this project: an MCP server over
+                           stdin and stdout (see docs/guides/mcp.md)
   retry <id> <channel>     clear a stuck, uncertain or failed entry so it sends again
   mark <id> <channel> <published|skipped> [--url URL]
                            record the outcome yourself (e.g. an uncertain post that did go out)
@@ -325,6 +327,14 @@ async function main(argv: string[]): Promise<number> {
 
   if (cmd === "publish") return publishCommand(cwd, str(args, "config"), args);
   if (cmd === "doctor") return doctorCommand(cwd, str(args, "config"), args);
+
+  if (cmd === "mcp") {
+    // Loaded only here, so the publishing job never runs the MCP libraries.
+    const { serveProject } = await import("./mcp/stdio.js");
+    const configFile = str(args, "config");
+    await serveProject({ cwd, ...(configFile ? { configFile } : {}), version: packageVersion() });
+    return 0;
+  }
 
   if (cmd === "pr-report") {
     const cfg = loadConfig(cwd, str(args, "config"));

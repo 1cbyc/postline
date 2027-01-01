@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
-Publishing you can trust when nobody is watching.
+Work with a project from Claude, and publishing you can trust when nobody is watching.
 
 - `postline attention` lists posts that failed, are stuck, were missed or are blocked, with the platform's error and the next step (`--json` for scripts)
 - Failed sends wait before the next attempt: 5 minutes, doubling (`publish.retryMinutes`), or as long as the platform asks. An answer from LinkedIn that won't change is marked failed at once
@@ -13,6 +13,10 @@ Publishing you can trust when nobody is watching.
 - An HTTP 408 on the request that creates a post counts as uncertain
 - `rules.allowSlashLists: false` makes a line numbered `1 //` a lint error, in post text, variants and cards. Numbered lists are written `1.`
 - `rules.stalePhrases` lists wording that dates a post ("tomorrow", "this week"). Lint warns when a post or its card uses one, unless the post sets `timely: true`
+- `postline mcp`: an MCP server over stdin and stdout for one project, for Claude Desktop and Claude Code. Tools: `status`, `brief`, `list_posts`, `get_post`, `write_post`, `lint`, `render`, `publish` (a dry run by default), `retry` and `mark`. It edits the same post files, keeps the lint gate, won't change a post that has gone out, and never returns tokens. See `docs/guides/mcp.md`
+- `sharedSlot: true` in a post allows a second post in the same slot on purpose; other collisions in that slot are still errors
+- `at:` also accepts ISO 8601 with an offset, such as `2026-10-27T09:00-04:00`
+- `publish` reads the posts after it takes the publish lock, so an edit made a moment earlier is never missed, and `publish`, `retry` and `mark` wait up to 10 seconds for a busy lock instead of stopping at once
 
 ## 0.3.2
 
