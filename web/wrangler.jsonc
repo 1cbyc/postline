@@ -9,7 +9,7 @@
   "compatibility_date": "2026-10-30",
   "main": "worker/index.ts",
   // Where `postline mcp-http` is reachable over HTTPS. While this is empty, /mcp answers 503.
-  "vars": { "MCP_ORIGIN": "" },
+  "vars": { "MCP_ORIGIN": "https://postline-mcp.nsisong.com" },
   "assets": {
     "directory": "./dist",
     "html_handling": "auto-trailing-slash",

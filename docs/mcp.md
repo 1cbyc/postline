@@ -4,8 +4,8 @@
 works on the same post files, rules and ledger as the command line. It only manages
 the schedule: `postline daemon` still does the sending, so run both on the same machine.
 
-**Connector URL:** your own host's `/mcp`. `https://postline.nsisong.com/mcp` answers 503
-until its `MCP_ORIGIN` is set (see below).
+**Connector URL:** your own host's `/mcp`, such as `https://social.example.com/mcp`.
+`https://postline.nsisong.com/mcp` is the maintainer's own server and accepts only its own keys.
 
 ## Set up the server
 
@@ -32,7 +32,7 @@ until its `MCP_ORIGIN` is set (see below).
    environment. The MCP server doesn't need the tokens. To see a Bluesky handle in
    `list_accounts`, give it `BLUESKY_IDENTIFIER`.
 
-To have `postline.nsisong.com/mcp` reach your machine, set `MCP_ORIGIN` in
+The project's website can also forward `/mcp` to a machine: set `MCP_ORIGIN` in
 `web/wrangler.jsonc` to the tunnel's `https://` address and deploy the site.
 
 `postline mcp-key list` shows keys and `postline mcp-key revoke <key-id>` stops one at
@@ -50,7 +50,7 @@ uses the connector shares that key and its projects.
 In Claude Code:
 
 ```sh
-claude mcp add --transport http postline https://postline.nsisong.com/mcp \
+claude mcp add --transport http postline https://social.example.com/mcp \
   --header "Authorization: Bearer pl_..."
 ```
 
