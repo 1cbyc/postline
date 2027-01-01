@@ -1,10 +1,10 @@
 import { existsSync, statSync } from "node:fs";
 import { extname } from "node:path";
 import type { Config } from "./config.js";
-import { type Post, textFor } from "./content.js";
+import { type Post, cardText, textFor } from "./content.js";
 import { channelLimit } from "./adapters/index.js";
 import { isPathInside } from "./path.js";
-import { graphemeLength, hashtags, links, hostAllowed, hasEmoji, findMojibake, firstLine } from "./text.js";
+import { graphemeLength, hashtags, links, hostAllowed, hasEmoji, findMojibake, findPhrases, findSlashList, firstLine } from "./text.js";
 
 export interface Finding {
   post: Post;
@@ -90,6 +90,18 @@ export function lint(cfg: Config, posts: Post[]): Finding[] {
     const lower = all.toLowerCase();
     for (const phrase of cfg.rules.bannedPhrases) {
       if (lower.includes(phrase.toLowerCase())) add(post, "banned-phrase", "error", `contains "${phrase}"`);
+    }
+
+    const visible = [all, ...(post.card ? cardText(post.card) : [])].join("\n");
+    if (!cfg.rules.allowSlashLists) {
+      const marker = findSlashList(visible);
+      if (marker) add(post, "slash-list", "error", `a line starts with "${marker}"; write numbered lists as "${Number.parseInt(marker, 10)}."`);
+    }
+    if (!post.timely) {
+      const stale = findPhrases(visible, cfg.rules.stalePhrases);
+      if (stale.length > 0) {
+        add(post, "stale-wording", "warn", `${stale.map((p) => `"${p}"`).join(", ")} will read wrong if the post is reused; reword it, or set timely: true`);
+      }
     }
 
     if (cfg.rules.requireImage && !post.card && !post.image) {

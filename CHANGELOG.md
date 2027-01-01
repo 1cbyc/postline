@@ -11,6 +11,8 @@ Publishing you can trust when nobody is watching.
 - `postline doctor` checks that the LinkedIn token's owner has a role on the page that may post
 - `postline retry` now works on a post whose slot was hours ago (it used to be skipped as late), refuses a published post, and says so when there is no such entry
 - An HTTP 408 on the request that creates a post counts as uncertain
+- `rules.allowSlashLists: false` makes a line numbered `1 //` a lint error, in post text, variants and cards. Numbered lists are written `1.`
+- `rules.stalePhrases` lists wording that dates a post ("tomorrow", "this week"). Lint warns when a post or its card uses one, unless the post sets `timely: true`
 
 ## 0.3.2
 

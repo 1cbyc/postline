@@ -8,7 +8,7 @@ two LinkedIn pages.
 channels:
   linkedin:
     type: linkedin
-    organization: "111614509"
+    organization: "123456"
   founder:
     type: linkedin
     person: "abc123"
@@ -22,7 +22,7 @@ Every channel accepts `maxChars` to override its length limit.
 ```yaml
 linkedin:
   type: linkedin
-  organization: "111614509"   # the number in linkedin.com/company/<id>/admin
+  organization: "123456"   # the number in linkedin.com/company/<id>/admin
   # person: "<member id>"     # post as a member instead
   # version: "202609"         # LinkedIn-Version header (YYYYMM)
   # tokenEnv: LINKEDIN_ACCESS_TOKEN
@@ -129,7 +129,7 @@ Headers: `X-Postline-Delivery` (stable, use it to de-duplicate) and, when the se
 is set, `X-Postline-Signature: sha256=<hex HMAC of the raw body>`. Any 2xx counts
 as success. If the response is JSON with `id` or `url`, those are recorded.
 
-A 4xx other than 408 is retried after a short wait. A timeout, 408, dropped connection or 5xx is recorded
+A 4xx other than 408 is retried after a wait (`publish.retryMinutes`, or longer when your receiver sends `Retry-After` with a 429). A timeout, 408, dropped connection or 5xx is recorded
 as `uncertain` and not retried, because your receiver may already have acted on it.
 Check it, then run `postline mark` or `postline retry`.
 
