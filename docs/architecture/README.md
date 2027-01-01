@@ -20,6 +20,7 @@ superseded ones stay, marked as such.
 | [012](adr-012-uncertain-deliveries.md) | Unclear send results are never retried automatically |
 | [013](adr-013-pr-previews-and-alerts.md) | Pull request previews push images to a branch; alerts are deduplicated |
 | [014](adr-014-local-mcp-server.md) | A local MCP server for one project |
+| [015](adr-015-remote-mcp-server.md) | A remote MCP server over the same files, with per-user keys |
 
 ## Format
 

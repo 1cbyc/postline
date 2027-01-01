@@ -4,6 +4,8 @@
 
 Work with a project from Claude, and publishing you can trust when nobody is watching.
 
+- `postline mcp-http` is a remote MCP server: Claude can list accounts, schedule, edit and cancel posts, upload images, and see what went out or needs attention. `postline mcp-key` manages who can use it and which projects they see. See [docs/mcp.md](docs/mcp.md)
+- Channels take an optional `name`, shown to people and tools
 - `postline attention` lists posts that failed, are stuck, were missed or are blocked, with the platform's error and the next step (`--json` for scripts)
 - Failed sends wait before the next attempt: 5 minutes, doubling (`publish.retryMinutes`), or as long as the platform asks. An answer from LinkedIn that won't change is marked failed at once
 - LinkedIn posts with an image wait until LinkedIn has processed it; if it can't, nothing is posted

@@ -15,7 +15,8 @@ channels:
     tokenEnv: FOUNDER_LINKEDIN_TOKEN
 ```
 
-Every channel accepts `maxChars` to override its length limit.
+Every channel accepts `maxChars` to override its length limit, and `name`, a display
+name such as the page's, which Claude shows in place of the brand name.
 
 ## LinkedIn
 

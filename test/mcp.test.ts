@@ -43,7 +43,7 @@ async function setup(t: TestContext, options: { rules?: string; channels?: strin
   const otherRoot = project(join(base, "other"), `  linkedin: { type: linkedin, organization: "2" }`);
   const accessFile = join(base, "access.json");
   const access = new AccessStore(accessFile);
-  const mine = access.create("isaac", [{ id: "acme", path: root }]);
+  const mine = access.create("alex", [{ id: "acme", path: root }]);
   const theirs = access.create("sam", [{ id: "other", path: otherRoot }]);
   const state = { now: NOW };
   const log: string[] = [];
@@ -366,7 +366,7 @@ test("uploads expire after 30 days", async (t) => {
   const args = { filename: "a.png", mime_type: "image/png", data_base64: PNG.toString("base64") };
   const first = (await call("upload_media", args)).json.media_id;
   const old = new Date(NOW.getTime() - 31 * 86_400_000);
-  utimesSync(join(root, "..", "media", "isaac", `${first}.bin`), old, old);
+  utimesSync(join(root, "..", "media", "alex", `${first}.bin`), old, old);
   await call("upload_media", { ...args, alt_text: "new" });
   assert.match((await call("schedule_post", { account_id: "acme/linkedin", text: "Hi", scheduled_at: SLOT, media_ids: [first] })).text, /expired/);
 });

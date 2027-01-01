@@ -12,5 +12,5 @@
     "noEmit": true,
     "skipLibCheck": false
   },
-  "include": ["scripts/**/*.ts"]
+  "include": ["scripts/**/*.ts", "worker/**/*.ts"]
 }
