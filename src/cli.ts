@@ -11,6 +11,7 @@ import { Ledger } from "./ledger.js";
 import { Renderer } from "./render/png.js";
 import { publishDue } from "./publish.js";
 import { brief } from "./brief.js";
+import { attention, commandsFor } from "./attention.js";
 import { localDate } from "./time.js";
 import { runDaemon } from "./daemon.js";
 import { Library } from "./library.js";
@@ -66,6 +67,8 @@ Commands
   doctor [--offline] [--notify]
                            check config, tokens, Chromium, the ledger and alerts;
                            --notify sends errors to your notify: destination
+  attention [--json]       list posts that failed, are stuck, were missed or are
+                           blocked, with what to do about each one
   retry <id> <channel>     clear a stuck, uncertain or failed entry so it sends again
   mark <id> <channel> <published|skipped> [--url URL]
                            record the outcome yourself (e.g. an uncertain post that did go out)
@@ -554,6 +557,21 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     }
 
+    case "attention": {
+      const items = attention(cfg, posts, new Ledger(cfg.stateDir), new Date());
+      if (args.flags.json) {
+        console.log(JSON.stringify(items, null, 2));
+        return 0;
+      }
+      if (items.length === 0) console.log("nothing needs attention");
+      for (const item of items) {
+        console.log(`${item.needsAction ? red("!") : yellow("·")} ${item.post} -> ${item.channel || "(no channel)"} ${dim(item.kind)}\n  ${item.summary}`);
+        if (item.error) console.log(`  ${item.error}`);
+        for (const command of commandsFor(item)) console.log(dim(`  ${command}`));
+      }
+      return 0;
+    }
+
     case "retry": {
       const [id, channel] = rest;
       if (!id || !channel) {
@@ -562,12 +580,17 @@ async function main(argv: string[]): Promise<number> {
       }
       return withStateLock(cfg.stateDir, async () => {
         const ledger = new Ledger(cfg.stateDir);
-        if (!ledger.reset(id, channel)) {
+        const result = ledger.retry(id, channel);
+        if (result === "published") {
+          console.error(`${id} on ${channel} is already published; sending it again would post it twice`);
+          return 1;
+        }
+        if (result === "missing") {
           console.error(`no ledger entry for ${id} on ${channel}`);
           return 1;
         }
         ledger.save();
-        console.log(`cleared ${id} on ${channel}; it will go out on the next publish run`);
+        console.log(`${id} on ${channel} will go out on the next publish run`);
         return 0;
       });
     }

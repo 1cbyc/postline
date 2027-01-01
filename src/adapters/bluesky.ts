@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Adapter, AdapterDeps, PublishInput, PublishResult } from "./types.js";
-import { expectOk, fetchWithTimeout, PublishError, requireEnv } from "./types.js";
+import { definitelyRejected, expectOk, fetchWithTimeout, PublishError, requireEnv } from "./types.js";
 import type { BlueskyChannelConfig } from "../config.js";
 import { HASHTAG_RE, links } from "../text.js";
 
@@ -131,16 +131,27 @@ export function bluesky(name: string, cfg: BlueskyChannelConfig, deps: AdapterDe
         };
       }
 
-      const created = (await (
-        await expectOk(
+      let created: { uri?: string };
+      try {
+        created = (await (
+          await expectOk(
             await fetchWithTimeout(deps, `${service}/xrpc/com.atproto.repo.createRecord`, {
-            method: "POST",
-            headers: { ...auth, ...json },
-            body: JSON.stringify({ repo: session.did, collection: "app.bsky.feed.post", rkey, record }),
+              method: "POST",
+              headers: { ...auth, ...json },
+              body: JSON.stringify({ repo: session.did, collection: "app.bsky.feed.post", rkey, record }),
             }, `${name}: create post`),
-          `${name}: create post`,
-        )
-      ).json()) as { uri?: string };
+            `${name}: create post`,
+          )
+        ).json()) as { uri?: string };
+        if (typeof created !== "object" || created === null) throw new PublishError(`${name}: create post: Bluesky sent an unreadable reply`);
+      } catch (error) {
+        if (definitelyRejected(error)) throw error;
+        // Safe to retry, because the record key finds this attempt. But until
+        // then the post may be live, and its key changes if it is rescheduled.
+        const unclear = error instanceof PublishError ? error : new PublishError(`${name}: create post: ${error instanceof Error ? error.message : String(error)}`);
+        unclear.unclear = true;
+        throw unclear;
+      }
       return { id: created.uri ?? uriFor(session.did, rkey), url };
     },
   };

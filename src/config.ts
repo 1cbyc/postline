@@ -145,7 +145,13 @@ export interface Config {
     /** Extra hosts a card may load from while rendering; everything else is blocked. */
     allowedHosts: string[];
   };
-  publish: { lateMinutes: number; maxAttempts: number; requestTimeoutMs: number };
+  publish: {
+    lateMinutes: number;
+    maxAttempts: number;
+    /** Wait after the first failed attempt; it doubles after each one. */
+    retryMinutes: number;
+    requestTimeoutMs: number;
+  };
   channels: Record<string, ChannelConfig>;
   rules: Rules;
   design: DesignConfig;
@@ -551,6 +557,7 @@ export function normalizeConfig(
     publish: {
       lateMinutes: numberValue(publishRaw.lateMinutes, "publish.lateMinutes", 180, { min: 0, max: 525_600 }),
       maxAttempts: numberValue(publishRaw.maxAttempts, "publish.maxAttempts", 3, { min: 1, max: 100, integer: true }),
+      retryMinutes: numberValue(publishRaw.retryMinutes, "publish.retryMinutes", 5, { min: 1, max: 360 }),
       requestTimeoutMs: numberValue(publishRaw.requestTimeoutMs, "publish.requestTimeoutMs", 30_000, { min: 100, max: 300_000, integer: true }),
     },
     channels,

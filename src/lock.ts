@@ -89,3 +89,9 @@ function lockError(file: string, error: unknown): Error {
   if ((error as NodeJS.ErrnoException).code === "EEXIST") return new LockedError(`another postline process just took ${file}`);
   return error instanceof Error ? error : new Error(String(error));
 }
+
+/** Is another live process on this machine publishing right now? Then an "attempting" entry is simply in progress. */
+export function publishRunning(stateDir: string): boolean {
+  const holder = readHolder(join(stateDir, "publish.lock"));
+  return Boolean(holder && Number.isSafeInteger(holder.pid) && holder.pid > 0 && holder.pid !== process.pid && holder.host === hostname() && isRunning(holder.pid));
+}

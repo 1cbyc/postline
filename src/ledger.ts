@@ -22,6 +22,21 @@ export interface Entry {
    * failures until the post is published or the entry is reset.
    */
   retryBefore?: string;
+  /** After a failure: the worker leaves the post alone until this time. */
+  nextAttemptAt?: string;
+  /** After a failure: the network's answer won't change, so it is not retried. */
+  permanent?: boolean;
+  /**
+   * An earlier send may have reached the network, even though retrying is safe.
+   * Kept through later failures until the post is published or marked.
+   */
+  unclear?: boolean;
+}
+
+/** True when a post is, or might be, live: changing or deleting it here could then lead to a second copy. */
+export function mayHaveGoneOut(entry: Entry | undefined): boolean {
+  if (!entry) return false;
+  return entry.status === "published" || entry.status === "attempting" || entry.status === "uncertain" || Boolean(entry.unclear) || Boolean(entry.retryBefore);
 }
 
 interface LedgerFile {
@@ -55,11 +70,17 @@ function readLedger(file: string): LedgerFile {
     if (typeof entry.attempts !== "number" || !Number.isInteger(entry.attempts) || entry.attempts < 0) {
       throw new Error(`ledger entry ${key} has invalid attempts`);
     }
-    for (const field of ["remoteId", "url", "error", "retryBefore"] as const) {
+    for (const field of ["remoteId", "url", "error", "retryBefore", "nextAttemptAt"] as const) {
       if (entry[field] != null && typeof entry[field] !== "string") throw new Error(`ledger entry ${key}.${field} must be a string`);
     }
     if (typeof entry.retryBefore === "string" && Number.isNaN(Date.parse(entry.retryBefore))) {
       throw new Error(`ledger entry ${key} has an invalid retryBefore`);
+    }
+    if (typeof entry.nextAttemptAt === "string" && Number.isNaN(Date.parse(entry.nextAttemptAt))) {
+      throw new Error(`ledger entry ${key} has an invalid nextAttemptAt`);
+    }
+    for (const field of ["permanent", "unclear"] as const) {
+      if (entry[field] != null && typeof entry[field] !== "boolean") throw new Error(`ledger entry ${key}.${field} must be true or false`);
     }
     entries[key] = {
       status: entry.status as EntryStatus,
@@ -69,6 +90,9 @@ function readLedger(file: string): LedgerFile {
       ...(typeof entry.url === "string" ? { url: entry.url } : {}),
       ...(typeof entry.error === "string" ? { error: entry.error } : {}),
       ...(typeof entry.retryBefore === "string" ? { retryBefore: entry.retryBefore } : {}),
+      ...(typeof entry.nextAttemptAt === "string" ? { nextAttemptAt: entry.nextAttemptAt } : {}),
+      ...(entry.permanent === true ? { permanent: true } : {}),
+      ...(entry.unclear === true ? { unclear: true } : {}),
     };
   }
   return { version: 1, entries };
@@ -120,9 +144,13 @@ export class Ledger {
       updatedAt: now.toISOString(),
     };
     if (patch.status === "attempting") next.attempts = (prev?.attempts ?? 0) + 1;
-    if (patch.status === "published") {
-      delete next.error;
+    // These describe the last failure only.
+    if (patch.nextAttemptAt === undefined) delete next.nextAttemptAt;
+    if (patch.permanent === undefined) delete next.permanent;
+    if (patch.status === "published" || patch.status === "skipped") {
+      if (patch.error === undefined) delete next.error;
       delete next.retryBefore;
+      delete next.unclear;
     }
     // Two unclear sends: the earlier deadline is the one that still binds.
     if (patch.retryBefore && prev?.retryBefore && Date.parse(prev.retryBefore) < Date.parse(patch.retryBefore)) {
@@ -133,7 +161,23 @@ export class Ledger {
   }
 
   reset(postId: string, channel: string): boolean {
-    return delete this.data.entries[Ledger.key(postId, channel)];
+    const key = Ledger.key(postId, channel);
+    if (!Object.hasOwn(this.data.entries, key)) return false;
+    delete this.data.entries[key];
+    return true;
+  }
+
+  /**
+   * A person decided this post should be sent again. The entry stays, with its
+   * attempts back at zero: without one, a post reviewed hours after its slot
+   * would count as late and be skipped.
+   */
+  retry(postId: string, channel: string, now = new Date()): "queued" | "published" | "missing" {
+    const entry = this.get(postId, channel);
+    if (!entry) return "missing";
+    if (entry.status === "published") return "published";
+    this.data.entries[Ledger.key(postId, channel)] = { status: "failed", attempts: 0, updatedAt: now.toISOString() };
+    return "queued";
   }
 
   all(): [string, Entry][] {
