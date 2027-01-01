@@ -8,7 +8,7 @@ two LinkedIn pages.
 channels:
   linkedin:
     type: linkedin
-    organization: "111614509"
+    organization: "123456"
   founder:
     type: linkedin
     person: "abc123"
@@ -22,7 +22,7 @@ Every channel accepts `maxChars` to override its length limit.
 ```yaml
 linkedin:
   type: linkedin
-  organization: "111614509"   # the number in linkedin.com/company/<id>/admin
+  organization: "123456"   # the number in linkedin.com/company/<id>/admin
   # person: "<member id>"     # post as a member instead
   # version: "202609"         # LinkedIn-Version header (YYYYMM)
   # tokenEnv: LINKEDIN_ACCESS_TOKEN

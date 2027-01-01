@@ -51,7 +51,7 @@ LinkedIn tokens can't be inspected, so tell postline when yours expires:
 channels:
   linkedin:
     type: linkedin
-    organization: "111614509"
+    organization: "123456"
     tokenExpires: 2026-12-31
 ```
 
