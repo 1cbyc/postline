@@ -75,6 +75,20 @@ export interface MastodonChannelConfig extends ChannelBase {
   pollMs: number;
 }
 
+export interface XChannelConfig extends ChannelBase {
+  type: "x";
+  /** The account's handle without the @. Used for links, and doctor checks that the token belongs to it. */
+  handle?: string;
+  /** A ready-made access token. Only used when refreshTokenEnv is not set. */
+  tokenEnv: string;
+  /** Keep the sign-in alive from this refresh token. Needs clientIdEnv and storage that persists. */
+  refreshTokenEnv?: string;
+  clientIdEnv: string;
+  clientSecretEnv: string;
+  /** Allow more than 280 characters. Only accounts with X Premium can post them. */
+  longPosts: boolean;
+}
+
 export interface WebhookChannelConfig extends ChannelBase {
   type: "webhook";
   url: string;
@@ -92,6 +106,7 @@ export type ChannelConfig =
   | LinkedInChannelConfig
   | BlueskyChannelConfig
   | MastodonChannelConfig
+  | XChannelConfig
   | WebhookChannelConfig
   | FilesChannelConfig;
 
@@ -153,7 +168,7 @@ export interface Config {
   notify?: NotifyConfig;
 }
 
-const CHANNEL_TYPES = ["linkedin", "bluesky", "mastodon", "webhook", "files"] as const;
+const CHANNEL_TYPES = ["linkedin", "bluesky", "mastodon", "x", "webhook", "files"] as const;
 const CARD_SIZES = ["square", "landscape", "portrait"] as const;
 const TONES = ["ok", "warn", "bad", "neutral"] as const;
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -364,6 +379,20 @@ function normalizeChannel(name: string, input: unknown): ChannelConfig {
         tokenEnv: envName(raw.tokenEnv, `channels.${name}.tokenEnv`, "MASTODON_ACCESS_TOKEN"),
         pollMs: numberValue(raw.pollMs, `channels.${name}.pollMs`, 1000, { min: 100, max: 60_000, integer: true }),
       };
+    case "x": {
+      const handle = optionalString(raw.handle, `channels.${name}.handle`)?.replace(/^@/, "");
+      if (handle !== undefined && !/^[A-Za-z0-9_]{1,15}$/.test(handle)) throw new ConfigError(`channels.${name}.handle must be an X handle such as nsisonglabs`);
+      return {
+        ...common,
+        type: "x",
+        ...(handle === undefined ? {} : { handle }),
+        tokenEnv: envName(raw.tokenEnv, `channels.${name}.tokenEnv`, "X_ACCESS_TOKEN"),
+        ...(raw.refreshTokenEnv == null ? {} : { refreshTokenEnv: envName(raw.refreshTokenEnv, `channels.${name}.refreshTokenEnv`, "") }),
+        clientIdEnv: envName(raw.clientIdEnv, `channels.${name}.clientIdEnv`, "X_CLIENT_ID"),
+        clientSecretEnv: envName(raw.clientSecretEnv, `channels.${name}.clientSecretEnv`, "X_CLIENT_SECRET"),
+        longPosts: booleanValue(raw.longPosts, `channels.${name}.longPosts`, false),
+      };
+    }
     case "webhook":
       return {
         ...common,

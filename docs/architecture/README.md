@@ -11,7 +11,7 @@ superseded ones stay, marked as such.
 | [003](adr-003-cards-rendered-from-html.md) | Cards are HTML rendered by headless Chromium |
 | [004](adr-004-official-apis-only.md) | Publish through official APIs only |
 | [005](adr-005-stateless-scheduler-committed-ledger.md) | Stateless scheduler, committed ledger, at-most-once delivery |
-| [006](adr-006-channel-scope.md) | Three native channels, a webhook for the rest |
+| [006](adr-006-channel-scope.md) | Few native channels, a webhook for the rest |
 | [007](adr-007-postline-does-not-write-copy.md) | postline does not write copy |
 | [008](adr-008-lint-gates-publishing.md) | Lint gates publishing |
 | [009](adr-009-durable-signed-publish-transitions.md) | Persist signed delivery intent before network calls |

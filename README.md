@@ -6,7 +6,7 @@ Plan, render and publish branded social posts from a git repo.
 
 postline treats a content calendar like code. Each post is a Markdown file with a
 small block of front matter. postline checks it against your house rules, renders
-an on-brand image card for it, and publishes it to LinkedIn, Bluesky, Mastodon or
+an on-brand image card for it, and publishes it to LinkedIn, Bluesky, Mastodon, X or
 any webhook when its time comes. Run its built-in daemon on your own computer or
 server, use your operating system's scheduler, or opt into GitHub Actions. A
 durable ledger records what went where.
@@ -182,6 +182,7 @@ layout and brand adjustments easier to inspect in a browser before publishing.
 | `linkedin` | Company pages or members, via the Posts API. Hashtags stay clickable. |
 | `bluesky` | App password login. Links and hashtags become rich-text facets. A fixed record key per post makes retries safe. |
 | `mastodon` | Any instance. Uses an idempotency key so retries don't double post. |
+| `x` | API v2 with OAuth 2.0. X charges for each post, and it needs a machine that stays up. |
 | `webhook` | Signed JSON POST. Use it for Zapier, Make, n8n, Slack approvals or your own service. |
 | `files` | Writes Markdown + image into a folder, e.g. your static site's blog or an archive. |
 
