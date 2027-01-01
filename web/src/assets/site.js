@@ -13,7 +13,7 @@ for (const box of document.querySelectorAll("[data-copy]")) {
     try {
       await navigator.clipboard.writeText(text.textContent.trim());
       button.textContent = "Copied";
-      if (status) status.textContent = "Install command copied";
+      if (status) status.textContent = "Command copied";
     } catch {
       button.textContent = "Press Ctrl+C";
     }

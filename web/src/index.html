@@ -52,6 +52,30 @@ to the rest of your system.
   </div>
 </section>
 
+<section class="assistant wrap" aria-labelledby="assistant-title">
+  <h2 id="assistant-title" class="section-title">Use it from Claude</h2>
+  <div class="assistant-grid">
+    <div>
+      <p>Connect Claude Code to your project with one command. Claude can then find the empty slots, draft posts as the same Markdown files, check them and render the cards.</p>
+      <div class="install" data-copy>
+        <code tabindex="0"><span class="prompt" aria-hidden="true">$</span> <span data-copy-text>claude mcp add postline -- postline mcp --cwd /path/to/project</span></code>
+        <button type="button" class="copy" data-copy-button>Copy</button>
+        <span class="copy-status" role="status" aria-live="polite"></span>
+      </div>
+      <p>It runs on your computer and opens no port. New posts are drafts, and only go out once they are marked ready.</p>
+      <p><a class="text-link" href="/docs/mcp/">Set up Claude Code or Claude Desktop</a></p>
+    </div>
+    <div>
+      <h3 id="asks-title">Things to ask for</h3>
+      <ul class="asks" aria-labelledby="asks-title">
+        <li>What is missing from next week's calendar?</li>
+        <li>Draft three posts for the open slots, then show me the cards.</li>
+        <li>Mark Thursday's post as ready.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
 <section class="ledger wrap" aria-labelledby="ledger-title">
   <h2 id="ledger-title" class="section-title">What you get</h2>
   <ol class="ledger-list">
@@ -119,6 +143,25 @@ postline daemon started; checking every 15 minutes</code></pre>
     </figure>
   </div>
   <p><a class="text-link" href="/docs/design-systems/">Bring your own design system</a></p>
+</section>
+
+<section class="week" aria-labelledby="watch-title">
+  <div class="wrap week-grid">
+    <div>
+      <h2 id="watch-title" class="section-title">Know what happened to every post</h2>
+      <p>Never double posting means stopping when an answer is unclear. postline shows you what it held, and helps you catch problems before they get that far.</p>
+      <dl class="checks">
+        <div><dt><code>postline preview</code></dt><dd>Shows each post close to how its network will, and reloads as you save.</dd></div>
+        <div><dt><code>postline doctor</code></dt><dd>Finds expiring LinkedIn tokens, missing secrets and drafts that are due soon.</dd></div>
+        <div><dt><code>postline attention</code></dt><dd>Lists what failed, was missed or may already be live, and what to do next.</dd></div>
+      </dl>
+      <p><a class="text-link" href="/docs/health-and-alerts/">Health checks and alerts</a></p>
+    </div>
+    <figure class="terminal">
+      <figcaption>Terminal</figcaption>
+<pre class="wraps"><code><span class="t-prompt">$</span> postline attention<span class="t-line"><span class="t-mark t-bad">!</span><span class="t-word">2026-11-03-untrusted-output</span> -&gt; linkedin <span class="t-dim">uncertain</span></span><span class="t-line">May have been posted: the send ended without a clear answer. It is held until someone checks the channel.</span><span class="t-line">create post timed out after 30000 ms (it may have gone out)</span><span class="t-line t-dim">look for the post on linkedin first</span><span class="t-line t-dim">it is there:      postline mark <span class="t-word">2026-11-03-untrusted-output</span> linkedin published <span class="t-word">--url URL</span></span><span class="t-line t-dim">it is not there:  postline retry <span class="t-word">2026-11-03-untrusted-output</span> linkedin</span></code></pre>
+    </figure>
+  </div>
 </section>
 
 <section class="channels wrap" aria-labelledby="channels-title">
