@@ -2,7 +2,15 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, write
 import { hostname } from "node:os";
 import { join } from "node:path";
 
-export class LockedError extends Error {}
+export class LockedError extends Error {
+  constructor(
+    message: string,
+    /** Another process is working and will let go; otherwise someone has to remove the lock. */
+    readonly busy = false,
+  ) {
+    super(message);
+  }
+}
 
 interface Holder {
   pid: number;
@@ -50,7 +58,7 @@ export async function withStateLock<T>(stateDir: string, fn: () => Promise<T>, o
       });
     } catch (error) {
       // Only wait for the lock itself; never run fn twice.
-      if (started || !(error instanceof LockedError) || Date.now() >= deadline) throw error;
+      if (started || !(error instanceof LockedError && error.busy) || Date.now() >= deadline) throw error;
       await new Promise((done) => setTimeout(done, 100));
     }
   }
@@ -78,6 +86,7 @@ async function holdStateLock<T>(stateDir: string, fn: () => Promise<T>): Promise
         throw new LockedError(
           `another postline process (pid ${holder.pid} on ${holder.host}, since ${holder.since}) is using ${stateDir}; ` +
             `if it is no longer running, delete ${file}`,
+          holder.host === me.host,
         );
       }
       // Released while we waited: try to take it again, a few times at most.
@@ -104,7 +113,7 @@ async function holdStateLock<T>(stateDir: string, fn: () => Promise<T>): Promise
 }
 
 function lockError(file: string, error: unknown): Error {
-  if ((error as NodeJS.ErrnoException).code === "EEXIST") return new LockedError(`another postline process just took ${file}`);
+  if ((error as NodeJS.ErrnoException).code === "EEXIST") return new LockedError(`another postline process just took ${file}`, true);
   return error instanceof Error ? error : new Error(String(error));
 }
 

@@ -16,7 +16,7 @@ Work with a project from Claude, and publishing you can trust when nobody is wat
 - `postline mcp`: an MCP server over stdin and stdout for one project, for Claude Desktop and Claude Code. Tools: `status`, `brief`, `list_posts`, `get_post`, `write_post`, `lint`, `render`, `publish` (a dry run by default), `retry` and `mark`. It edits the same post files, keeps the lint gate, won't change a post that has gone out, and never returns tokens. See `docs/guides/mcp.md`
 - `sharedSlot: true` in a post allows a second post in the same slot on purpose; other collisions in that slot are still errors
 - `at:` also accepts ISO 8601 with an offset, such as `2026-10-27T09:00-04:00`
-- `publish` reads the posts after it takes the publish lock, so an edit made a moment earlier is never missed, and `publish`, `retry` and `mark` wait up to 10 seconds for a busy lock instead of stopping at once
+- A real `publish` run reads the posts after it takes the publish lock, so an edit made a moment earlier is never missed. Real runs, `retry` and `mark` wait up to 10 seconds for a busy lock instead of stopping at once
 
 ## 0.3.2
 

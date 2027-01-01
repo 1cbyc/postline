@@ -195,14 +195,15 @@ export interface PostEdit {
 export function editPostSource(src: string, edit: PostEdit): string {
   const text = src.replace(/^\uFEFF/, "");
   const match = FM_RE.exec(text);
-  const doc = YAML.parseDocument(match?.[1] ?? "");
+  const doc = YAML.parseDocument(match ? `${match[1]}\n` : "");
   if (doc.errors.length > 0) throw new Error(`front matter is not valid YAML: ${doc.errors[0]!.message}`);
   for (const [key, value] of Object.entries(edit.front ?? {})) {
     if (value === null) doc.delete(key);
     else doc.set(key, value);
   }
-  const body = edit.body ?? (match ? match[2]! : text);
-  return `---\n${doc.toString({ lineWidth: 0 }).trimEnd()}\n---\n\n${body.trim()}\n`;
+  const front = doc.toString({ lineWidth: 0 });
+  const body = edit.body === undefined && match ? match[2]! : `\n${(edit.body ?? text).trim()}\n`;
+  return `---\n${front.endsWith("\n") ? front : `${front}\n`}---\n${body}`;
 }
 
 export function parsePost(src: string, file: string, cfg: Config): Post {
@@ -225,7 +226,8 @@ export function parsePost(src: string, file: string, cfg: Config): Post {
   let when: Date | undefined;
   if (at) {
     try {
-      when = parseAt(at, cfg.timezone);
+      // Slots are whole minutes, so two posts seconds apart still collide.
+      when = new Date(Math.floor(parseAt(at, cfg.timezone).getTime() / 60_000) * 60_000);
     } catch (error) {
       problems.push((error as Error).message);
     }

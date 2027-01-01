@@ -1,5 +1,5 @@
 import type { Config } from "./config.js";
-import { loadPosts } from "./content.js";
+import { loadPosts, type Post } from "./content.js";
 import { Ledger, type Entry } from "./ledger.js";
 import { Library } from "./library.js";
 import { withStateLock } from "./lock.js";
@@ -24,6 +24,8 @@ export interface PublishRun {
   library?: boolean;
   env: NodeJS.ProcessEnv;
   fetch: typeof fetch;
+  /** Runs before anything is sent, on the posts and ledger this run uses. Throws to refuse the run. */
+  check?: (posts: Post[], ledger: Ledger) => void;
   log: (line: string) => void;
   warn: (line: string) => void;
 }
@@ -40,6 +42,7 @@ async function publishLocked(cfg: Config, run: PublishRun): Promise<Outcome[]> {
   // moment ago can't go out from a stale copy, and the ledger reflects the last run.
   const posts = loadPosts(cfg);
   const ledger = new Ledger(cfg.stateDir);
+  run.check?.(posts, ledger);
   const library = cfg.library.enabled && run.library !== false ? new Library(cfg) : undefined;
   const dryRun = Boolean(run.dryRun);
   let renderer: Renderer | undefined;

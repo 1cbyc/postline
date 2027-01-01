@@ -71,7 +71,9 @@ Claude Desktop can start the server over SSH, if you sign in with a key and no p
 }
 ```
 
-Card paths that `render` returns are then on that machine.
+Card paths that `render` returns are then on that machine. SSH doesn't pass on an `env`
+block from this file, so to publish this way, set the variables on that machine, for
+example in a small script that loads them and then runs `postline mcp`.
 
 ### Several projects
 

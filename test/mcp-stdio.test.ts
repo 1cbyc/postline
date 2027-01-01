@@ -322,6 +322,7 @@ test("a client can plan, write, check and publish through postline mcp", { timeo
   });
   await new Promise<void>((done) => hook.listen(0, "127.0.0.1", done));
   const hookUrl = `http://127.0.0.1:${(hook.address() as AddressInfo).port}/private-path`;
+  // A day either side, so the test also passes when it runs across midnight.
   const today = new Date().toISOString().slice(0, 10);
   const p = project({
     config: `brand: { name: E2E }\ntimezone: UTC\nschedule: { weekStartsOn: mon, days: [mon], times: ["09:00"] }\nlibrary: { enabled: false }\nchannels: { hook: { type: webhook, url: "${hookUrl}" } }\n`,
@@ -373,7 +374,7 @@ test("a client can plan, write, check and publish through postline mcp", { timeo
     assert.equal((await call("retry", { id: "two" })).cleared.status, "failed");
     await call("mark", { id: "two", state: "skipped" });
     assert.equal((await call("get_post", { id: "two" })).ledger.hook.status, "skipped");
-    assert.ok((await call("status", { from: addDay(today, -1), to: today })).calendar.length >= 1);
+    assert.ok((await call("status", { from: addDay(today, -1), to: addDay(today, 1) })).calendar.length >= 1);
 
     const typo = await raw("write_post", { id: "three", at, body: "x", image: "a.png" }).catch((e: Error) => ({ text: e.message, isError: true }));
     assert.equal(typo.isError, true);

@@ -77,3 +77,23 @@ test("postline retry reports an entry that doesn't exist", () => {
   assert.equal(run.status, 1);
   assert.match(run.stderr, /no ledger entry for nope on archive/);
 });
+
+test("a lock that needs removing by hand is reported at once", async () => {
+  const dir = tmp();
+  writeFileSync(join(dir, "publish.lock"), JSON.stringify({ pid: 1, host: "another-machine", since: new Date().toISOString() }));
+  const started = Date.now();
+  await assert.rejects(withStateLock(dir, async () => {}, { waitMs: 10_000 }), LockedError);
+  assert.ok(Date.now() - started < 3_000);
+});
+
+test("posts seconds apart share a slot", () => {
+  const cfg = config();
+  const a = post(cfg, "id: a\nat: 2026-10-27T13:00:10Z\nchannels: [linkedin]", "A", "/x/a.md");
+  const b = post(cfg, "id: b\nat: 2026-10-27T13:00:40.5Z\nchannels: [linkedin]", "B", "/x/b.md");
+  assert.deepEqual(collisions(cfg, [a, b]), ["b"]);
+});
+
+test("editPostSource leaves a body and block text it wasn't asked to change", () => {
+  const src = "---\nat: 2026-10-27 09:00\nnote: |+\n  keep\n\n---\n\n\n  Body.  \n\n";
+  assert.equal(editPostSource(src, { front: { topic: "x" } }), "---\nat: 2026-10-27 09:00\nnote: |+\n  keep\n\ntopic: x\n---\n\n\n  Body.  \n\n");
+});

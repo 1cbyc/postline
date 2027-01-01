@@ -110,8 +110,7 @@ export class ProjectTools {
       if (ch.type === "webhook") values.push(env[ch.secretEnv], ch.url);
     }
     if (cfg.notify) values.push(cfg.notify.url, env[cfg.notify.urlEnv], env[cfg.notify.secretEnv]);
-    // Anything shorter would blank out ordinary words.
-    return values.filter((v): v is string => v !== undefined && v.length >= 4).sort((a, b) => b.length - a.length);
+    return values.filter((v): v is string => Boolean(v)).sort((a, b) => b.length - a.length);
   }
 
   status(input: RangeInput = {}) {
@@ -331,23 +330,21 @@ export class ProjectTools {
 
   async publish(input: { dry_run?: boolean | undefined; id?: string | undefined } = {}) {
     const cfg = this.config();
-    const posts = loadPosts(cfg);
     const dryRun = input.dry_run !== false;
     const now = this.ctx.now();
-    if (input.id !== undefined) this.find(cfg, posts, input.id);
-
+    const missing = new Set<string>();
     // An app that starts this server often has none of the user's shell
     // variables. Say so, instead of using up every due post's attempts.
-    const pending = duePairs(cfg, posts, new Ledger(cfg.stateDir), now, input.id);
-    const missing = new Set<string>();
-    for (const { channel } of pending) {
-      const ch = cfg.channels[channel];
-      for (const name of ch ? requiredEnv(ch) : []) if (!this.ctx.env[name]) missing.add(name);
-    }
-    const missingText = [...missing].join(", ");
-    if (!dryRun && missing.size > 0) {
-      throw new ToolError(`Nothing was sent: ${missingText} not set for this server. Ask the user to add it to the MCP server's environment (see docs/guides/mcp.md). Never ask for the value in the conversation.`);
-    }
+    const check = (posts: Post[], ledger: Ledger): void => {
+      if (input.id !== undefined) this.find(cfg, posts, input.id);
+      for (const { channel } of duePairs(cfg, posts, ledger, now, input.id)) {
+        const ch = cfg.channels[channel];
+        for (const name of ch ? requiredEnv(ch) : []) if (!this.ctx.env[name]) missing.add(name);
+      }
+      if (!dryRun && missing.size > 0) {
+        throw new ToolError(`Nothing was sent: ${[...missing].join(", ")} not set for this server. Ask the user to add it to the MCP server's environment (see docs/guides/mcp.md). Never ask for the value in the conversation.`);
+      }
+    };
 
     const log: string[] = [];
     const outcomes = await runPublish(cfg, {
@@ -356,13 +353,14 @@ export class ProjectTools {
       ...(input.id === undefined ? {} : { only: input.id }),
       env: this.ctx.env,
       fetch: this.ctx.fetch,
+      check,
       log: (line) => log.push(line),
       warn: (line) => log.push(line),
     });
     const ledger = new Ledger(cfg.stateDir);
     const notes: string[] = [];
     if (outcomes.length === 0) notes.push(`Nothing is due at ${toZonedIso(now, cfg.timezone)}. Posts are sent only once their time has come.`);
-    if (dryRun && missing.size > 0) notes.push(`A real run would be refused: ${missingText} not set for this server.`);
+    if (dryRun && missing.size > 0) notes.push(`A real run would be refused: ${[...missing].join(", ")} not set for this server.`);
     if (!dryRun && outcomes.length > 0) notes.push(`Commit and push ${displayPath(cfg, ledger.file)}, so no other scheduler sends these again.`);
     return {
       dry_run: dryRun,

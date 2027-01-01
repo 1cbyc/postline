@@ -55,8 +55,8 @@ run that code.
 
 Claude can plan, check and schedule without knowing postline's file layout, and can't
 quietly change history. The model still writes the text, outside postline, so ADR-007
-holds. Installs grow by five packages that the publishing job doesn't load but does
-download.
+holds. Installs grow by four packages that the publishing job doesn't load but does
+download. Development installs also add the MCP client, for the tests.
 
 A real `publish` from a laptop writes the ledger on that laptop. If CI also publishes
 the project, the ledger must be pushed before CI's next run, as with the CLI.
