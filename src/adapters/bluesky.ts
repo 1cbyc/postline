@@ -4,7 +4,8 @@ import { definitelyRejected, expectOk, fetchWithTimeout, PublishError, requireEn
 import type { BlueskyChannelConfig } from "../config.js";
 import { HASHTAG_RE, links } from "../text.js";
 
-const MAX_BLOB = 1_000_000;
+/** Largest image Bluesky accepts, in bytes. */
+export const MAX_BLOB = 1_000_000;
 
 interface Facet {
   index: { byteStart: number; byteEnd: number };
