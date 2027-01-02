@@ -76,8 +76,9 @@ With OAuth, the app opens a page on your server. Enter your key there and choose
 On a machine without a browser, add `--no-browser` to `claude mcp login postline` or
 `codex mcp login postline`.
 
-To send a key instead, use `--header "Authorization: Bearer pl_..."` in Claude Code, or
-`--bearer-token-env-var NAME` in Codex. On a Team or Enterprise plan everyone who uses a
+To send a key instead, choose **Authorization: Bearer** under **Request headers** in Claude's
+connector dialog and paste the key, use `--header "Authorization: Bearer pl_..."` in Claude
+Code, or `--bearer-token-env-var NAME` in Codex. On a Team or Enterprise plan everyone who uses a
 connector with a fixed key shares that key and its projects.
 
 ## How it behaves

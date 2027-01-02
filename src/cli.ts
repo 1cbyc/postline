@@ -447,6 +447,7 @@ async function main(argv: string[]): Promise<number> {
     if (!Number.isSafeInteger(port) || port < 0 || port > 65_535) throw new ConfigError(`--port "${portFlag}" is not a port number`);
     const accessFile = resolve(cwd, str(args, "access") ?? defaultAccessFile());
     const publicUrl = str(args, "public-url");
+    if (args.flags["public-url"] === true) throw new ConfigError("--public-url needs an address, such as https://example.com/mcp");
     // Loaded here so the other commands don't pay for the MCP library.
     const { startMcpHttp } = await import("./mcp/http.js");
     const server = await startMcpHttp({

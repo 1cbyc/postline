@@ -18,9 +18,9 @@ const CLIENT_CACHE_MS = 10 * 60_000;
 const MAX_CACHED_CLIENTS = 100;
 const MAX_CLIENT_DOC_BYTES = 64 * 1024;
 const MAX_REDIRECTS = 10;
-/** Used refresh tokens remembered per sign-in, to notice one being used again. */
-const USED_KEPT = 10;
+const GRANT_ID_LENGTH = 16;
 const DCR_PREFIX = "dcr_";
+const REFRESH_PREFIX = "plr_";
 
 interface Client {
   name: string;
@@ -85,13 +85,13 @@ const escape = (value: string): string => value.replace(/[&<>"']/g, (c) => `&#${
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const isLoopback = (url: URL): boolean => url.protocol === "http:" && LOOPBACK.has(url.hostname);
 
-/** https, this device, or an app's own scheme such as cursor://. */
+/** https, this device, or an app's own scheme such as cursor:// or com.example.app:/. */
 function redirectTarget(value: unknown): URL | undefined {
   if (typeof value !== "string" || value.length > 2_000 || !URL.canParse(value)) return undefined;
   const url = new URL(value);
   if (url.hash || url.username || url.password) return undefined;
   if (url.protocol === "https:" || isLoopback(url)) return url;
-  const appScheme = /^[a-z][a-z0-9+.-]*:\/\//.test(value) && !["http:", "file:", "ftp:", "ws:", "wss:", "javascript:", "data:", "blob:", "vbscript:"].includes(url.protocol);
+  const appScheme = /^[a-z][a-z0-9+.-]*:\//.test(value) && !["http:", "file:", "ftp:", "ws:", "wss:", "javascript:", "data:", "blob:", "vbscript:"].includes(url.protocol);
   return appScheme ? url : undefined;
 }
 
@@ -161,9 +161,8 @@ class GrantStore {
   save(now: number, keyIds: Set<string>): void {
     for (const g of this.grants.values()) {
       g.access = g.access.filter((a) => a.expiresAt > now);
-      const live = g.refresh.filter((r) => r.expiresAt > now);
-      g.refresh = [...live.filter((r) => r.usedAt !== undefined).slice(-USED_KEPT), ...live.filter((r) => r.usedAt === undefined)];
-      if (live.length === 0 || !keyIds.has(g.keyId)) this.grants.delete(g.id);
+      g.refresh = g.refresh.filter((r) => r.expiresAt > now && (r.usedAt === undefined || now - r.usedAt <= REUSE_GRACE_MS));
+      if (g.refresh.length === 0 || !keyIds.has(g.keyId)) this.grants.delete(g.id);
     }
     mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
     const tmp = `${this.file}.tmp`;
@@ -337,7 +336,7 @@ export class OAuthServer {
 
   private form(params: Map<string, string>, client: Client, redirectUri: string, problem?: string): OAuthReply {
     const target = new URL(redirectUri);
-    const where = isLoopback(target) ? "an app on this device" : target.protocol === "https:" ? target.hostname : `the app that opens ${target.protocol}// links`;
+    const where = isLoopback(target) ? "an app on this device" : target.protocol === "https:" ? target.hostname : `the app that opens ${target.protocol} links`;
     const hidden = ["client_id", "redirect_uri", "response_type", "code_challenge", "code_challenge_method", "state", "resource"]
       .filter((name) => params.has(name))
       .map((name) => `<input type="hidden" name="${name}" value="${escape(params.get(name)!)}">`)
@@ -386,7 +385,7 @@ ${problem ? `<p id="problem" role="alert">${escape(problem)}</p>` : ""}
     const verifier = params.get("code_verifier") ?? "";
     if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier) || !same(createHash("sha256").update(verifier).digest("base64url"), code.challenge)) throw invalid;
     if (!this.options.access.principal(code.keyId)) throw invalid;
-    const grant: Grant = { id: randomBytes(8).toString("hex"), keyId: code.keyId, clientId, clientName: code.clientName, createdAt: new Date(now).toISOString(), access: [], refresh: [] };
+    const grant: Grant = { id: randomBytes(GRANT_ID_LENGTH / 2).toString("hex"), keyId: code.keyId, clientId, clientName: code.clientName, createdAt: new Date(now).toISOString(), access: [], refresh: [] };
     code.grantId = grant.id;
     this.options.log(`oauth: key ${code.keyId} connected ${JSON.stringify(code.clientName)}`);
     return this.issue(grant, now);
@@ -396,11 +395,12 @@ ${problem ? `<p id="problem" role="alert">${escape(problem)}</p>` : ""}
     const invalid = new OAuthError("invalid_grant", "the refresh token is not valid; sign in again");
     const wanted = hash(given);
     const now = this.now();
-    const grant = this.grants.find((g) => g.clientId === clientId && g.refresh.some((r) => same(r.hash, wanted)));
-    const used = grant?.refresh.find((r) => same(r.hash, wanted));
-    if (!grant || !used || used.expiresAt <= now || !this.options.access.principal(grant.keyId)) throw invalid;
-    if (used.usedAt !== undefined && now - used.usedAt > REUSE_GRACE_MS) {
-      this.options.log(`oauth: an old refresh token was used again, so ${JSON.stringify(grant.clientName)} (key ${grant.keyId}) has to sign in again`);
+    // The token names its sign-in, so an old one is recognised without keeping its hash.
+    const grant = given.startsWith(REFRESH_PREFIX) ? this.grants.get(given.slice(REFRESH_PREFIX.length, REFRESH_PREFIX.length + GRANT_ID_LENGTH)) : undefined;
+    if (!grant || grant.clientId !== clientId || !this.options.access.principal(grant.keyId)) throw invalid;
+    const used = grant.refresh.find((r) => same(r.hash, wanted));
+    if (!used || used.expiresAt <= now || (used.usedAt !== undefined && now - used.usedAt > REUSE_GRACE_MS)) {
+      this.options.log(`oauth: an old refresh token was used, so ${JSON.stringify(grant.clientName)} (key ${grant.keyId}) has to sign in again`);
       this.drop(grant.id);
       throw invalid;
     }
@@ -410,7 +410,7 @@ ${problem ? `<p id="problem" role="alert">${escape(problem)}</p>` : ""}
 
   private issue(grant: Grant, now: number): OAuthReply {
     const access = token("pla_");
-    const refresh = token("plr_");
+    const refresh = token(REFRESH_PREFIX + grant.id);
     grant.access.push({ hash: hash(access), expiresAt: now + ACCESS_MS });
     grant.refresh.push({ hash: hash(refresh), expiresAt: now + REFRESH_MS });
     this.grants.set(grant);

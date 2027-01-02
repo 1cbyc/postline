@@ -101,7 +101,8 @@ export async function startMcpHttp(options: McpHttpOptions): Promise<McpHttpServ
     if (path !== MCP_PATH) {
       const answer = await oauth?.handle(req.method ?? "GET", path, target.slice(path.length + 1), req.headers["content-type"], async () => (await readBody(req, MAX_FORM_BYTES))?.toString("utf8"));
       if (!answer) return reply(res, 404, "not found");
-      return void res.writeHead(answer.status, answer.headers).end(answer.body);
+      // A refused body may still be arriving, so don't keep the connection.
+      return void res.writeHead(answer.status, { ...answer.headers, ...(req.complete ? {} : { Connection: "close" }) }).end(answer.body);
     }
     const origin = req.headers.origin;
     if (origin !== undefined && !ALLOWED_ORIGINS.has(origin)) return reply(res, 403, "origin not allowed");

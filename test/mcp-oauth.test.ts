@@ -33,7 +33,7 @@ async function setup(t: TestContext) {
   const state = { now: new Date("2027-01-04T12:00:00Z"), fetched: 0 };
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
-  const docs: Record<string, unknown> = { [APP]: { client_id: APP, client_name: "Test <App>", redirect_uris: [BACK, "http://127.0.0.1/callback", "http://localhost/callback"] } };
+  const docs: Record<string, unknown> = { [APP]: { client_id: APP, client_name: "Test <App>", redirect_uris: [BACK, "com.example.app:/done", "http://127.0.0.1/callback", "http://localhost/callback"] } };
   const log: string[] = [];
   const start = () =>
     startMcpHttp({
@@ -125,12 +125,12 @@ test("a wrong key or a cancel gives no code", async (t) => {
 
 test("an address the app didn't register is never redirected to", async (t) => {
   const { open, docs } = await setup(t);
-  for (const redirect_uri of ["https://evil.example/callback", `${BACK}/more`, "http://app.example/callback", "http://127.0.0.1:5000/other", "javascript:alert(1)", ""]) {
+  for (const redirect_uri of ["https://evil.example/callback", `${BACK}/more`, "http://app.example/callback", "http://127.0.0.1:5000/other", "javascript:alert(1)", "javascript:/alert(1)", ""]) {
     const res = await open({ redirect_uri });
     assert.equal(res.status, 400, redirect_uri);
     assert.equal(res.headers.get("location"), null);
   }
-  for (const redirect_uri of ["http://127.0.0.1:5000/callback", "http://localhost:3118/callback"]) assert.equal((await open({ redirect_uri })).status, 200, redirect_uri);
+  for (const redirect_uri of ["http://127.0.0.1:5000/callback", "http://localhost:3118/callback", "com.example.app:/done"]) assert.equal((await open({ redirect_uri })).status, 200, redirect_uri);
   docs["https://other.example/c.json"] = docs[APP];
   for (const client_id of ["https://other.example/c.json", "https://missing.example/c.json", "http://app.example/client.json", "nobody", "dcr_bm8"]) assert.equal((await open({ client_id })).status, 400, client_id);
 });
@@ -143,6 +143,7 @@ test("PKCE, the right server and a single value per parameter are required", asy
     assert.ok(new URL(res.headers.get("location")!).searchParams.get("error"), JSON.stringify(over));
   }
   assert.equal((await fetch(`${origin}/mcp/authorize?client_id=a&client_id=b`)).status, 400);
+  assert.equal((await fetch(`${origin}/mcp/register`, { method: "POST", body: "x".repeat(70_000) })).status, 400);
 });
 
 test("a code works once, for the app and verifier it was made for, within a minute", async (t) => {
@@ -170,11 +171,18 @@ test("tokens expire and rotate; reusing an old refresh token ends the sign-in", 
   const second = (await refresh(first.refresh_token!)).json;
   const twin = (await refresh(first.refresh_token!)).json; // two refreshes at once
   assert.ok((await works(second.access_token!)) && (await works(twin.access_token!)));
-  assert.equal((await refresh(second.refresh_token!)).status, 200);
+  let latest = (await refresh(second.refresh_token!)).json;
+  for (let i = 0; i < 12; i++) {
+    state.now = new Date(state.now.getTime() + 61_000);
+    latest = (await refresh(latest.refresh_token!)).json;
+  }
+  assert.ok(await works(latest.access_token!));
   state.now = new Date(state.now.getTime() + 61_000);
   assert.equal((await refresh(first.refresh_token!)).json.error, "invalid_grant");
-  assert.equal(await works(twin.access_token!), false);
-  assert.equal((await refresh(twin.refresh_token!)).json.error, "invalid_grant");
+  for (const held of [latest, twin]) {
+    assert.equal(await works(held.access_token!), false);
+    assert.equal((await refresh(held.refresh_token!)).json.error, "invalid_grant");
+  }
 });
 
 test("revoking the key ends every sign-in made with it", async (t) => {
