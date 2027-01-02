@@ -941,6 +941,7 @@ li:last-child > .icon-link .tip {
 
 .ledger-list h3 {
   margin: 0;
+  overflow-wrap: break-word;
   font-size: 1.25rem;
   font-weight: 600;
 }
