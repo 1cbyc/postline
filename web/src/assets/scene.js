@@ -294,11 +294,14 @@ function createScene() {
   document.fonts.ready.then(refresh);
   window.addEventListener("scroll", request, { passive: true });
   window.addEventListener("resize", refresh);
+  // Firefox and Safari update the query after the resize event, so one jump (turning a tablet) needs this too.
+  wide.addEventListener("change", refresh);
 
   return () => {
     cancelAnimationFrame(frame);
     window.removeEventListener("scroll", request);
     window.removeEventListener("resize", refresh);
+    wide.removeEventListener("change", refresh);
     exhibit.classList.remove("is-scene", "is-pinned");
     layer.remove();
     backdrop.remove();
