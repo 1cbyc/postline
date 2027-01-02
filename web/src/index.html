@@ -1,8 +1,8 @@
 <section class="hero wrap" aria-labelledby="hero-title">
-  <p class="eyebrow reveal">A content calendar that lives in git</p>
-  <h1 id="hero-title" class="reveal">Plan, render and publish branded social posts from a git repo.</h1>
-  <p class="lede reveal">Each post is a Markdown file. postline checks it against your house rules, renders an on-brand image card for it, and publishes it to LinkedIn, Bluesky, Mastodon or any webhook when its time comes.</p>
-  <div class="cta reveal">
+  <p class="eyebrow">A content calendar that lives in git</p>
+  <h1 id="hero-title">Plan, render and publish branded social posts from a git repo.</h1>
+  <p class="lede">Each post is a Markdown file. postline checks it against your house rules, renders an on-brand image card for it, and publishes it to LinkedIn, Bluesky, Mastodon or any webhook when its time comes.</p>
+  <div class="cta">
     <div class="install" data-copy>
       <code><span class="prompt" aria-hidden="true">$</span> <span data-copy-text>npm install --global postline</span></code>
       <button type="button" class="copy" data-copy-button>Copy</button>
@@ -32,8 +32,10 @@
       <span class="t-key">note:</span> Cross-site scripting through the model
       <span class="t-key">chip:</span> xss
     - <span class="t-key">title:</span> Executed as a query
+      <span class="t-key">note:</span> Injection, with a model in the middle
       <span class="t-key">chip:</span> injection
     - <span class="t-key">title:</span> Fetched as a URL
+      <span class="t-key">note:</span> Server-side request forgery
       <span class="t-key">chip:</span> ssrf
   <span class="t-key">footer:</span> Validate what comes out, not just what goes in.
 <span class="t-fence">---</span>
@@ -181,3 +183,4 @@ postline daemon started; checking every 15 minutes</code></pre>
   <p><code>postline init</code> scaffolds a config, a sample post, a logo and a GitHub workflow.</p>
   <a class="button" href="/docs/getting-started/">Read the getting started guide</a>
 </section>
+<script src="/scene.js" defer></script>

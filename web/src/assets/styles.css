@@ -163,8 +163,9 @@ p {
   background: var(--blue-deep);
 }
 
-.button:active {
-  transform: translateY(1px);
+.button:active,
+.copy:active {
+  transform: scale(0.97);
 }
 
 .text-link {
@@ -357,6 +358,7 @@ p {
   color: var(--ink);
   font: 500 0.875rem var(--font);
   cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease;
 }
 
 .copy:hover {
@@ -370,21 +372,6 @@ p {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-.reveal {
-  animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
-.reveal:nth-child(2) { animation-delay: 0.06s; }
-.reveal:nth-child(3) { animation-delay: 0.12s; }
-.reveal:nth-child(4) { animation-delay: 0.18s; }
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
 }
 
 /* Home: the file and its card */
@@ -527,6 +514,208 @@ p {
 
 .card-shot code {
   color: var(--night-text);
+}
+
+/* Home: the scroll scene, added by scene.js */
+
+.exhibit.is-scene .exhibit-grid {
+  position: relative;
+}
+
+.exhibit.is-pinned {
+  height: 370vh;
+  padding-block: 0;
+}
+
+.exhibit.is-pinned > .wrap {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding-block: calc(4rem + clamp(1rem, 4vh, 2.5rem)) clamp(1rem, 4vh, 2.5rem);
+  overflow: clip;
+}
+
+.exhibit.is-pinned .section-title {
+  max-width: none;
+  margin-bottom: clamp(1rem, 3.5vh, 2.25rem);
+  font-size: clamp(1.4rem, min(2.5vw, 4.4vh), 2.05rem);
+}
+
+.exhibit.is-pinned .exhibit-grid {
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  min-height: 0;
+}
+
+.exhibit.is-pinned .file pre {
+  padding-block: 0.8rem;
+  overflow: hidden;
+  font-size: clamp(0.53rem, calc((100vh - 15rem) / 44), 0.8rem);
+  line-height: 1.5;
+}
+
+.exhibit.is-pinned .file,
+.exhibit.is-pinned .card-shot img {
+  position: relative;
+  z-index: 2;
+  transform-origin: 0 0;
+}
+
+.exhibit.is-pinned .card-shot {
+  justify-self: end;
+  width: min(100%, calc(100vh - 17rem));
+}
+
+.scene-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.scene-layer.is-behind {
+  z-index: 1;
+}
+
+.scene-mask,
+.scene-cover,
+.scene-piece,
+.scene-words,
+.scene-drawn {
+  position: absolute;
+  transform-origin: 0 0;
+}
+
+/* The colours of the card in images/rows-dark.png. */
+.scene-cover {
+  background: #1c1c1c;
+}
+
+.scene-cover.on-panel {
+  background: #242424;
+}
+
+.scene-piece {
+  top: 0;
+  left: 0;
+}
+
+.scene-words {
+  top: 0;
+  left: 0;
+  color: var(--night-text);
+  font-family: var(--mono);
+  line-height: normal;
+  white-space: pre;
+}
+
+.scene-drawn {
+  top: 0;
+  left: 0;
+  background-image: url("/images/rows-dark.png");
+  mix-blend-mode: lighten;
+}
+
+.scene-week {
+  position: absolute;
+  inset: 0;
+  display: none;
+  grid-template-columns: 0.55fr 1.7fr 0.55fr 1.7fr 0.55fr;
+}
+
+.is-pinned .scene-week {
+  display: grid;
+  visibility: hidden;
+}
+
+.is-pinned .has-week .scene-week {
+  visibility: visible;
+}
+
+.scene-day {
+  position: relative;
+  padding: 2.4rem 0.9rem 0;
+  overflow: clip;
+}
+
+.scene-rule {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 1px;
+  background: var(--night-line);
+  transform: scaleY(var(--draw, 0));
+  transform-origin: top;
+}
+
+.scene-name {
+  position: absolute;
+  top: 0;
+  left: 0.9rem;
+  color: var(--night-muted);
+  font: 400 0.8rem/1.6 var(--mono);
+  clip-path: inset(0 calc((1 - var(--draw, 0)) * 100%) 0 0);
+}
+
+.scene-slot {
+  max-width: calc(100vh - 23rem);
+}
+
+.scene-card {
+  aspect-ratio: 1;
+}
+
+.scene-card img {
+  width: 100%;
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 1px var(--night-line);
+}
+
+/* Leaves room for the folded file, which lands between the card and this line. */
+.scene-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 4.1rem;
+  font: 400 0.8rem/1.4 var(--mono);
+}
+
+.scene-day:nth-child(4) .scene-meta {
+  margin-top: 0.9rem;
+}
+
+.scene-state {
+  position: relative;
+  color: var(--night-muted);
+  white-space: nowrap;
+}
+
+.scene-queued {
+  opacity: calc(1 - var(--sent, 0) * 3);
+}
+
+.scene-published {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: var(--lime);
+  clip-path: inset(0 calc((1 - var(--sent, 0)) * 100%) 0 0);
+}
+
+.scene-published svg {
+  width: 1rem;
+  height: 1rem;
+  margin-right: 0.4rem;
+  vertical-align: -0.2rem;
+}
+
+.scene-published path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - var(--sent, 0));
 }
 
 /* Home: use it from Claude */
