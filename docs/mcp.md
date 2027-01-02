@@ -21,7 +21,7 @@ the schedule: `postline daemon` still does the sending, so run both on the same 
 
 2. Start the server. It listens on `127.0.0.1:4410`; change that with `--host` and `--port`.
    `--public-url` is the address people will enter in their app. It turns on OAuth
-   sign-in; without it, only keys work.
+   sign-in (postline 0.5.0 or newer); without it, only keys work.
 
    ```sh
    postline mcp-http --public-url https://social.example.com/mcp
