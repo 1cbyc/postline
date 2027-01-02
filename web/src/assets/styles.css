@@ -196,10 +196,11 @@ p {
 
 .bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   min-height: 4rem;
-  gap: 1rem;
+  gap: 0 1rem;
 }
 
 .brand {
@@ -271,6 +272,7 @@ p {
 
 .foot ul {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.25rem;
   margin: -0.6rem -0.7rem;
   padding: 0;
@@ -923,7 +925,7 @@ li:last-child > .icon-link .tip {
 
 .ledger-list li {
   display: grid;
-  grid-template-columns: 4rem minmax(0, 18rem) minmax(0, 1fr);
+  grid-template-columns: 4rem min(18rem, 35%) minmax(0, 1fr);
   gap: 0.5rem 2rem;
   align-items: baseline;
   padding-block: 1.6rem;
