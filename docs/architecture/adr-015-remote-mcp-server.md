@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted.
+Accepted. OAuth sign-in was added later, in ADR-016.
 
 ## Context
 

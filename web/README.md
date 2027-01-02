@@ -1,7 +1,7 @@
 # postline.nsisong.com
 
 The postline website and documentation. It runs as a Cloudflare Worker that
-serves static assets, with a small script (`worker/index.ts`) that forwards `/mcp` to
+serves static assets, with a small script (`worker/index.ts`) that forwards `/mcp` and its sign-in to
 the machine running `postline mcp-http`. See [docs/mcp.md](../docs/mcp.md).
 
 The docs pages are built from `docs/guides/*.md`, so the site and the repository

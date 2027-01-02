@@ -1,17 +1,20 @@
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { AccessStore, type Principal } from "./access.js";
 import { fetchPublic } from "./fetch-url.js";
 import { MAX_MEDIA_BYTES, MediaStore } from "./media.js";
+import { OAuthServer } from "./oauth.js";
 import { buildServer, type ToolDeps } from "./tools.js";
 
-// The remote MCP endpoint: Streamable HTTP, a bearer key on every request, no
-// sessions. TLS is the job of the proxy or tunnel in front of it.
+// The remote MCP endpoint: Streamable HTTP, a bearer key or an
+// OAuth access token on every request, no sessions. TLS is the job of the proxy or tunnel in front of it.
 
 export const MCP_PATH = "/mcp";
+const MAX_FORM_BYTES = 64 * 1024;
 /** A full-size image in base64, plus the JSON around it. */
 const MAX_BODY_BYTES = Math.ceil((MAX_MEDIA_BYTES * 4) / 3) + 64 * 1024;
 /** Browsers send Origin. Nothing but Claude's own sites has a reason to call this from one. */
@@ -23,10 +26,14 @@ export interface McpHttpOptions {
   host: string;
   port: number;
   version: string;
+  /** The https address people enter in their app. Without it there is no OAuth, only keys. */
+  publicUrl?: string;
+  oauthFile?: string;
   log: (line: string) => void;
   env?: NodeJS.ProcessEnv;
   clock?: () => Date;
   fetchUrl?: ToolDeps["fetchUrl"];
+  fetchClient?: (url: string, maxBytes: number) => Promise<Buffer>;
   lockWaitMs?: number;
 }
 
@@ -41,13 +48,13 @@ function reply(res: ServerResponse, status: number, message: string, headers: Re
 }
 
 /** undefined when the body is over the limit. */
-async function readBody(req: IncomingMessage): Promise<Buffer | undefined> {
-  if (Number(req.headers["content-length"] ?? 0) > MAX_BODY_BYTES) return undefined;
+async function readBody(req: IncomingMessage, limit = MAX_BODY_BYTES): Promise<Buffer | undefined> {
+  if (Number(req.headers["content-length"] ?? 0) > limit) return undefined;
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req as AsyncIterable<Buffer>) {
     size += chunk.length;
-    if (size > MAX_BODY_BYTES) return undefined;
+    if (size > limit) return undefined;
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
@@ -66,6 +73,18 @@ export async function startMcpHttp(options: McpHttpOptions): Promise<McpHttpServ
     version: options.version,
     ...(options.lockWaitMs === undefined ? {} : { lockWaitMs: options.lockWaitMs }),
   };
+  const oauth =
+    options.publicUrl === undefined
+      ? undefined
+      : new OAuthServer({
+          publicUrl: options.publicUrl,
+          file: options.oauthFile ?? join(dirname(options.accessFile), "mcp-oauth.json"),
+          access,
+          clock,
+          // An app's own description of itself: no redirects, and quick enough for the person waiting.
+          fetchDocument: options.fetchClient ?? ((url, max) => fetchPublic(url, max, { accept: "application/json", redirects: 0, timeoutMs: 5_000 })),
+          log: options.log,
+        });
   const handler = createMcpHandler(
     (ctx) => {
       const principal = ctx.authInfo?.extra?.principal as Principal | undefined;
@@ -76,14 +95,19 @@ export async function startMcpHttp(options: McpHttpOptions): Promise<McpHttpServ
   );
 
   const serve = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-    const path = (req.url ?? "/").split("?", 1)[0];
+    const target = req.url ?? "/";
+    const path = target.split("?", 1)[0]!;
     if (path === "/healthz" && req.method === "GET") return void res.writeHead(200, { "Content-Type": "application/json" }).end('{"ok":true}');
-    if (path !== MCP_PATH) return reply(res, 404, "not found");
+    if (path !== MCP_PATH) {
+      const answer = await oauth?.handle(req.method ?? "GET", path, target.slice(path.length + 1), req.headers["content-type"], async () => (await readBody(req, MAX_FORM_BYTES))?.toString("utf8"));
+      if (!answer) return reply(res, 404, "not found");
+      return void res.writeHead(answer.status, answer.headers).end(answer.body);
+    }
     const origin = req.headers.origin;
     if (origin !== undefined && !ALLOWED_ORIGINS.has(origin)) return reply(res, 403, "origin not allowed");
-    const principal = access.authenticate(req.headers.authorization);
+    const principal = access.authenticate(req.headers.authorization) ?? oauth?.authenticate(req.headers.authorization);
     if (!principal) {
-      return reply(res, 401, "Send a Postline API key as: Authorization: Bearer <key>", { "WWW-Authenticate": 'Bearer realm="postline"', Connection: "close" });
+      return reply(res, 401, "Send a Postline API key as: Authorization: Bearer <key>", { "WWW-Authenticate": oauth?.challenge(req.headers.authorization !== undefined) ?? 'Bearer realm="postline"', Connection: "close" });
     }
     const body = await readBody(req);
     if (!body) return reply(res, 413, "request is too large", { Connection: "close" });
