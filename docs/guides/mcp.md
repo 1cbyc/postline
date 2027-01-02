@@ -67,8 +67,7 @@ check that postline is there. Otherwise open **Settings**, then **MCP servers**,
 command, with `mcp --cwd /path/to/project` as its arguments, then save and restart.
 
 **On the web.** ChatGPT needs a postline server that you host at a public `https://`
-address, with OAuth sign-in. That sign-in is not in postline 0.4.0 and comes in the next
-release. The steps are in
+address, with OAuth sign-in. That needs postline 0.5.0 or newer. The steps are in
 [the remote server guide](https://github.com/1cbyc/postline/blob/main/docs/mcp.md).
 
 ## Claude Desktop
