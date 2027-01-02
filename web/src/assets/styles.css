@@ -237,6 +237,7 @@ p {
 
 .site-nav {
   display: flex;
+  align-items: center;
   gap: clamp(0.9rem, 3vw, 2rem);
 }
 
@@ -270,9 +271,8 @@ p {
 
 .foot ul {
   display: flex;
-  flex-wrap: wrap;
-  gap: 1.25rem;
-  margin: 0;
+  gap: 0.25rem;
+  margin: -0.6rem -0.7rem;
   padding: 0;
   list-style: none;
 }
@@ -284,6 +284,77 @@ p {
 .foot .legal {
   grid-column: 1 / -1;
   font-size: 0.85rem;
+}
+
+/* Icon links: the name shows on hover and focus, and is always there for screen readers. */
+
+.icon-link {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.site-nav .icon-link {
+  margin-inline: -0.7rem;
+}
+
+.icon-link:hover {
+  color: var(--link);
+}
+
+.icon-link svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.icon-link .logo {
+  fill: currentColor;
+}
+
+.icon-link .line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tip {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--page);
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 0.12s ease;
+  pointer-events: none;
+}
+
+/* The last icon sits at the edge of the page, so its name opens inwards. */
+.site-nav .tip,
+li:last-child > .icon-link .tip {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+.foot .tip {
+  top: auto;
+  bottom: 100%;
+}
+
+.icon-link:hover .tip,
+.icon-link:focus-visible .tip {
+  opacity: 1;
 }
 
 /* Home: hero */
@@ -527,6 +598,11 @@ p {
   padding-block: 0;
 }
 
+/* Words in flight can pass the edge of a phone screen; they must not make the page scroll sideways. */
+.exhibit.is-scene {
+  overflow-x: clip;
+}
+
 .exhibit.is-pinned > .wrap {
   position: sticky;
   top: 0;
@@ -743,26 +819,80 @@ p {
   margin-top: 0;
 }
 
-.assistant .install {
-  max-width: 100%;
-  margin-block: 0.5rem;
+/* One command at a time: the logos are radio buttons, so this works without a script. */
+.apps {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 0.25rem;
+  margin-block: 1.75rem;
 }
 
-.assistant .install code {
+.apps input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.apps label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  color: var(--muted);
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.apps svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  fill: currentColor;
+}
+
+.apps label:hover,
+.apps input:checked + label {
+  color: var(--ink);
+}
+
+.apps input:checked + label {
+  background: var(--blue-soft);
+}
+
+.apps #app-claude:checked + label svg {
+  fill: #d97757;
+}
+
+.apps input:focus-visible + label {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+}
+
+.apps .install {
+  flex: 0 0 100%;
+  justify-content: space-between;
+}
+
+.apps .install code {
   min-width: 0;
-  overflow-x: auto;
+  padding-block: 0.6rem;
   font-size: 0.85rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#app-claude:not(:checked) ~ .for-claude,
+#app-chatgpt:not(:checked) ~ .for-chatgpt {
+  display: none;
 }
 
 .assistant h3 {
   margin: 0 0 1rem;
   font-size: 1.1rem;
   font-weight: 600;
-}
-
-.assistant .client {
-  margin: 1.5rem 0 0;
-  font-size: 0.95rem;
 }
 
 .asks {
