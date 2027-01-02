@@ -29,6 +29,7 @@ Node 22.6 or newer runs `scripts/build.ts` directly (with `--experimental-strip-
 | `src/templates/layout.html` | Shared header, footer and `<head>` |
 | `src/templates/doc.html` | Guide page: sidebar, content, on-this-page list |
 | `src/assets/` | Copied to `dist/` as is: CSS, JS, favicon, `_headers`, `robots.txt` |
+| `src/assets/scene.js` | The home page's scroll scene. Its positions and colours come from `docs/images/rows-dark.png`, so update both together |
 | `scripts/build.ts` | Renders everything into `dist/`, plus `sitemap.xml` |
 | `wrangler.jsonc` | Worker name, assets settings and the `postline.nsisong.com` custom domain |
 
