@@ -1,6 +1,6 @@
-# Schedule posts from Claude (remote MCP server)
+# Schedule posts from Claude, ChatGPT and other apps (remote MCP server)
 
-`postline mcp-http` lets Claude schedule and manage posts as a custom connector. It
+`postline mcp-http` lets Claude, ChatGPT, Codex and other MCP apps schedule and manage posts. It
 works on the same post files, rules and ledger as the command line. It only manages
 the schedule: `postline daemon` still does the sending, so run both on the same machine.
 
@@ -20,39 +20,66 @@ the schedule: `postline daemon` still does the sending, so run both on the same 
    name, the folder's name is used.
 
 2. Start the server. It listens on `127.0.0.1:4410`; change that with `--host` and `--port`.
+   `--public-url` is the address people will enter in their app. It turns on OAuth
+   sign-in; without it, only keys work.
 
    ```sh
-   postline mcp-http
+   postline mcp-http --public-url https://social.example.com/mcp
    ```
 
-3. Put HTTPS in front of it with a tunnel or reverse proxy that forwards `/mcp`. Don't
+3. Put HTTPS in front of it with a tunnel or reverse proxy that forwards `/mcp`, and
+   `/mcp/*` and `/.well-known/oauth-*` for OAuth. Don't
    expose the plain HTTP port. `GET /healthz` answers `{"ok":true}` for monitoring.
 
 4. Keep `postline daemon` running for each project, with that project's tokens in its
    environment. The MCP server doesn't need the tokens. To see a Bluesky handle in
    `list_accounts`, give it `BLUESKY_IDENTIFIER`.
 
-The project's website can also forward `/mcp` to a machine: set `MCP_ORIGIN` in
+The project's website can also forward these to a machine: set `MCP_ORIGIN` in
 `web/wrangler.jsonc` to the tunnel's `https://` address and deploy the site.
 
 `postline mcp-key list` shows keys and `postline mcp-key revoke <key-id>` stops one at
-once. Keys live in `~/.config/postline/mcp-access.json` (`--access FILE` or
-`POSTLINE_MCP_ACCESS` to change it), with uploaded images in `mcp-media/` beside it.
+once, along with every app signed in with it. Keys live in `~/.config/postline/mcp-access.json` (`--access FILE` or
+`POSTLINE_MCP_ACCESS` to change it), with uploaded images in `mcp-media/` and
+sign-ins in `mcp-oauth.json` beside it.
 
-## Add it to Claude
+## Connect an app
 
-In Claude, go to **Settings > Connectors > Add custom connector** and enter the URL.
-For sign-in choose **API key**, paste the key, and send it as **Authorization: Bearer**.
-If the dialog only offers **Request headers**, add `authorization` with the value
-`Bearer pl_...`, including the word `Bearer`. On a Team or Enterprise plan everyone who
-uses the connector shares that key and its projects.
+| App | How it signs in | Checked with the real app |
+| --- | --- | --- |
+| Claude Code | OAuth or a key | Yes |
+| Codex CLI | OAuth or a key | Yes |
+| Claude on the web, desktop and phone | OAuth, or a key where **Request headers** is offered | Not yet |
+| ChatGPT | OAuth only | Not yet |
+| Other MCP apps | OAuth with PKCE, or a key as a Bearer header | No |
 
-In Claude Code:
+With OAuth, the app opens a page on your server. Enter your key there and choose
+**Connect**. You do this once per app.
 
-```sh
-claude mcp add --transport http postline https://social.example.com/mcp \
-  --header "Authorization: Bearer pl_..."
-```
+- **Claude:** go to **Settings > Connectors > Add custom connector**, enter the URL and
+  connect.
+- **ChatGPT:** on the web, open **Plugins**, choose the plus button, then **Add custom MCP
+  server**. Enter the URL and choose **OAuth**. Your plan or workspace may not allow this.
+- **Claude Code:**
+
+  ```sh
+  claude mcp add --transport http postline https://social.example.com/mcp
+  claude mcp login postline
+  ```
+
+- **Codex:** this starts the sign-in straight away.
+
+  ```sh
+  codex mcp add postline --url https://social.example.com/mcp
+  ```
+
+On a machine without a browser, add `--no-browser` to `claude mcp login postline` or
+`codex mcp login postline`.
+
+To send a key instead, choose **Authorization: Bearer** under **Request headers** in Claude's
+connector dialog and paste the key, use `--header "Authorization: Bearer pl_..."` in Claude
+Code, or `--bearer-token-env-var NAME` in Codex. On a Team or Enterprise plan everyone who uses a
+connector with a fixed key shares that key and its projects.
 
 ## How it behaves
 

@@ -60,21 +60,27 @@ export function checkUrl(value: string): URL {
   return url;
 }
 
-function open(url: URL, signal: AbortSignal): Promise<IncomingMessage> {
+function open(url: URL, signal: AbortSignal, accept: string): Promise<IncomingMessage> {
   return new Promise((resolve, reject) => {
-    request(url, { lookup: publicLookup, agent: false, signal, headers: { "User-Agent": "postline", Accept: "image/png, image/jpeg" } }, resolve)
+    request(url, { lookup: publicLookup, agent: false, signal, headers: { "User-Agent": "postline", Accept: accept } }, resolve)
       .on("error", reject)
       .end();
   });
 }
 
-/** Fetch an image over HTTPS from a public host, giving up past `maxBytes`. */
-export async function fetchPublic(value: string, maxBytes: number): Promise<Buffer> {
-  const signal = AbortSignal.timeout(TIMEOUT_MS);
+export interface FetchOptions {
+  accept?: string;
+  redirects?: number;
+  timeoutMs?: number;
+}
+
+/** Fetch a file (an image unless told otherwise) over HTTPS from a public host, giving up past `maxBytes`. */
+export async function fetchPublic(value: string, maxBytes: number, options: FetchOptions = {}): Promise<Buffer> {
+  const signal = AbortSignal.timeout(options.timeoutMs ?? TIMEOUT_MS);
   let url = checkUrl(value);
   try {
-    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-      const res = await open(url, signal);
+    for (let hop = 0; hop <= (options.redirects ?? MAX_REDIRECTS); hop++) {
+      const res = await open(url, signal, options.accept ?? "image/png, image/jpeg");
       const status = res.statusCode ?? 0;
       if (status >= 300 && status < 400 && res.headers.location) {
         res.destroy();

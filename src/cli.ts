@@ -75,9 +75,11 @@ Commands
   retry <id> <channel>     clear a stuck, uncertain or failed entry so it sends again
   mark <id> <channel> <published|skipped> [--url URL]
                            record the outcome yourself (e.g. an uncertain post that did go out)
-  mcp-http [--port N] [--host ADDR]
-                           serve this machine's projects to Claude over HTTP
-                           (default 127.0.0.1:4410); put an HTTPS proxy in front
+  mcp-http [--port N] [--host ADDR] [--public-url URL]
+                           serve this machine's projects to Claude, ChatGPT and
+                           other apps over HTTP (default 127.0.0.1:4410); put an
+                           HTTPS proxy in front. --public-url is the https://.../mcp
+                           address people enter, and turns on OAuth sign-in
   mcp-key create <user> <project-dir>... | list | revoke <key-id>
                            manage who can use mcp-http, and which projects they see
                            (both take --access FILE; default ~/.config/postline/mcp-access.json)
@@ -444,6 +446,8 @@ async function main(argv: string[]): Promise<number> {
     const port = Number(portFlag);
     if (!Number.isSafeInteger(port) || port < 0 || port > 65_535) throw new ConfigError(`--port "${portFlag}" is not a port number`);
     const accessFile = resolve(cwd, str(args, "access") ?? defaultAccessFile());
+    const publicUrl = str(args, "public-url");
+    if (args.flags["public-url"] === true) throw new ConfigError("--public-url needs an address, such as https://example.com/mcp");
     // Loaded here so the other commands don't pay for the MCP library.
     const { startMcpHttp } = await import("./mcp/http.js");
     const server = await startMcpHttp({
@@ -452,6 +456,7 @@ async function main(argv: string[]): Promise<number> {
       host: str(args, "host") ?? "127.0.0.1",
       port,
       version: packageVersion(),
+      ...(publicUrl === undefined ? {} : { publicUrl }),
       log: (line) => console.log(`[${new Date().toISOString()}] ${line}`),
     });
     console.log(`postline MCP server at ${server.url} (Ctrl+C to stop)`);

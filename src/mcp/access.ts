@@ -58,6 +58,8 @@ function isKey(value: unknown): value is KeyRecord {
   );
 }
 
+const principalOf = (k: KeyRecord): Principal => ({ user: k.user, keyId: k.id, projects: k.projects });
+
 export class AccessStore {
   constructor(readonly file: string) {}
 
@@ -108,7 +110,13 @@ export class AccessStore {
     for (const record of this.keys()) {
       if (timingSafeEqual(given, Buffer.from(record.hash, "hex"))) match = record;
     }
-    return match && { user: match.user, keyId: match.id, projects: match.projects };
+    return match && principalOf(match);
+  }
+
+  /** The person behind a key id, for access handed out after the key was checked. */
+  principal(keyId: string): Principal | undefined {
+    const record = this.keys().find((k) => k.id === keyId);
+    return record && principalOf(record);
   }
 
   /** One change at a time, so a key being created can't bring back one being revoked. */
