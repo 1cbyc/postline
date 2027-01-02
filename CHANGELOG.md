@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `postline mcp-http --public-url https://.../mcp` adds OAuth sign-in, so ChatGPT, the Claude apps, Codex and other MCP clients can connect without sending a key. You enter your key once on the server's own page, and revoking it signs every app out. See [docs/mcp.md](docs/mcp.md)
+- The [AI app guide](docs/guides/mcp.md) covers Codex, the ChatGPT desktop app and other MCP apps as well as Claude
 
 ## 0.4.0
 

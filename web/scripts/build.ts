@@ -26,7 +26,7 @@ const GUIDES: readonly { slug: string; label: string }[] = [
   { slug: "self-hosted-scheduling", label: "Self-hosted scheduling" },
   { slug: "previews", label: "Previews" },
   { slug: "health-and-alerts", label: "Health checks and alerts" },
-  { slug: "mcp", label: "Use postline from Claude" },
+  { slug: "mcp", label: "Use postline from an AI app" },
 ];
 
 interface Heading {

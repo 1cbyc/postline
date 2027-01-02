@@ -1,10 +1,22 @@
-# Use postline from Claude
+# Use postline from Claude, ChatGPT or Codex
 
-`postline mcp` lets Claude Desktop and Claude Code work with a postline project: see
-the calendar, write posts as files, check them, render cards and publish. It runs on
-your computer, serves one project and opens no port.
+`postline mcp` lets an AI app work with a postline project: see the calendar, write
+posts as files, check them, render cards and publish. It runs on your computer, serves
+one project and opens no port.
 
-Claude edits the same Markdown files you do. Nothing is committed for you, lint still
+It is a standard MCP server, so any app that can start one with a command can use it:
+
+| App | Set up with | Checked with the real app |
+| --- | --- | --- |
+| Claude Code | [One command](#claude-code) | Yes |
+| Codex CLI | [One command](#codex) | Connection and tools, not a full conversation |
+| Claude Desktop | [Its config file](#claude-desktop) | Not yet |
+| ChatGPT desktop app | [Its settings, or the Codex command](#chatgpt) | Not yet |
+| Other MCP apps | [The same command](#other-apps) | No |
+
+ChatGPT on the web can't start a program on your computer. See [ChatGPT](#chatgpt).
+
+The app edits the same Markdown files you do. Nothing is committed for you, lint still
 decides what may be published, and a post that has gone out can't be changed.
 
 ## Before you start
@@ -33,6 +45,31 @@ claude mcp list
 `claude mcp list` should show `postline` as connected. By default the server is only
 there when you start Claude Code in the same folder. Add `--scope user` before the name
 to have it everywhere, or `--scope project` to share it with your team in `.mcp.json`.
+
+## Codex
+
+Run this once, with your project's absolute path:
+
+```sh
+codex mcp add postline -- postline mcp --cwd /path/to/project
+codex mcp list
+```
+
+This adds the server to `~/.codex/config.toml`, so it is there in every folder. In a
+session, `/mcp` shows whether it is connected. The Codex IDE extension and the ChatGPT
+desktop app on the same computer read the same file.
+
+## ChatGPT
+
+**Desktop app.** If you ran the Codex command above, restart the app and type `/mcp` to
+check that postline is there. Otherwise open **Settings**, then **MCP servers**, then
+**Add server**. Choose **STDIO**, enter the full path that `which postline` printed as the
+command, with `mcp --cwd /path/to/project` as its arguments, then save and restart.
+
+**On the web.** ChatGPT needs a postline server that you host at a public `https://`
+address, with OAuth sign-in. That sign-in is not in postline 0.4.0 and comes in the next
+release. The steps are in
+[the remote server guide](https://github.com/1cbyc/postline/blob/main/docs/mcp.md).
 
 ## Claude Desktop
 
@@ -79,7 +116,13 @@ example in a small script that loads them and then runs `postline mcp`.
 
 Add one server per project, each with its own name and `--cwd`.
 
-## What Claude can do
+## Other apps
+
+Most MCP apps ask for a command and its arguments. Use the full path of `postline` as the
+command, and `mcp`, `--cwd` and your project's absolute path as three arguments. Many
+accept the same `mcpServers` block as [Claude Desktop](#claude-desktop).
+
+## What the app can do
 
 | Tool | What it does |
 | --- | --- |
@@ -102,30 +145,40 @@ Things to ask for:
 
 ## Safety
 
-- **New posts are drafts.** Claude has to set `status: ready` before a post can go out.
+- **New posts are drafts.** The app has to set `status: ready` before a post can go out.
   If a daemon runs on the same files, it sends ready posts at their time without waiting
   for a commit.
-- **Updates keep the rest.** On an update, fields Claude leaves out stay as they are,
+- **Updates keep the rest.** On an update, fields the app leaves out stay as they are,
   including ones postline doesn't know.
 - **Sent posts are closed.** A post that is published, or may be live, can't be edited.
 - **One post per slot and channel.** A second one is refused unless you ask for both;
   the file then gets `sharedSlot: true`.
-- **Unclear sends need you.** For an `uncertain` or `attempting` entry, Claude must ask
+- **Unclear sends need you.** For an `uncertain` or `attempting` entry, the app must ask
   you to check the account before it can use `retry`.
 - **No secrets in answers.** Tokens, passwords and webhook addresses from your config
   are replaced with `[hidden]` if an error message contains one.
 
-Your Claude app asks before it runs a tool. Keep that on for `publish`.
+Most apps can ask you before they run a tool. Keep that on for `publish`.
 
-## Publishing from Claude
+## Publishing from the app
 
 Most projects don't need this: the [scheduler](scheduling.md) publishes ready posts, and
 the MCP server needs no tokens to plan and write.
 
-To publish from Claude as well, the server needs the variables your channels use, such
+To publish from the app as well, the server needs the variables your channels use, such
 as `LINKEDIN_ACCESS_TOKEN`. Claude Code passes on the ones set in the shell you start it
 from. For Claude Desktop, put them in an `"env": { ... }` block next to `args`; the file
-stores them as plain text. Never paste a token into the conversation.
+stores them as plain text. Codex and the ChatGPT desktop app need the names of the
+variables to pass on, in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.postline]
+command = "postline"
+args = ["mcp", "--cwd", "/path/to/project"]
+env_vars = ["LINKEDIN_ACCESS_TOKEN"]
+```
+
+Never paste a token into the conversation.
 
 After a real run, commit and push `.postline/ledger.json` before your scheduler runs
 again. If GitHub Actions publishes the same project, it only knows a post went out from

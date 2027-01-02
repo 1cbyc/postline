@@ -70,8 +70,9 @@ Commands
                            --notify sends errors to your notify: destination
   attention [--json]       list posts that failed, are stuck, were missed or are
                            blocked, with what to do about each one
-  mcp                      let Claude work with this project: an MCP server over
-                           stdin and stdout (see docs/guides/mcp.md)
+  mcp                      let Claude, Codex and other AI apps work with this
+                           project: an MCP server over stdin and stdout (see
+                           docs/guides/mcp.md)
   retry <id> <channel>     clear a stuck, uncertain or failed entry so it sends again
   mark <id> <channel> <published|skipped> [--url URL]
                            record the outcome yourself (e.g. an uncertain post that did go out)

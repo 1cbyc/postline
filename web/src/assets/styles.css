@@ -760,6 +760,11 @@ p {
   font-weight: 600;
 }
 
+.assistant .client {
+  margin: 1.5rem 0 0;
+  font-size: 0.95rem;
+}
+
 .asks {
   margin: 0;
   padding: 0;
